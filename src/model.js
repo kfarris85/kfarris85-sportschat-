@@ -1,0 +1,6 @@
+export function elo(home,away,adv=0){if(![home,away,adv].every(Number.isFinite))throw Error('Invalid rating');return 1/(1+10**((away-home-adv)/400))}
+export function brier(rows){if(!rows.length)return null;return rows.reduce((s,r)=>s+(r.p-r.y)**2,0)/rows.length}
+export function logloss(rows){if(!rows.length)return null;return -rows.reduce((s,{p,y})=>{p=Math.max(1e-12,Math.min(1-1e-12,p));return s+y*Math.log(p)+(1-y)*Math.log(1-p)},0)/rows.length}
+export function calibration(rows){return Array.from({length:10},(_,i)=>{let a=rows.filter(r=>Math.min(9,Math.floor(r.p*10))===i);return {n:a.length,p:a.length?a.reduce((s,r)=>s+r.p,0)/a.length:null,y:a.length?a.reduce((s,r)=>s+r.y,0)/a.length:null}})}
+export function poisson(mu,k){if(mu<0||!Number.isFinite(mu)||!Number.isInteger(k)||k<0)throw Error('Invalid input');let p=Math.exp(-mu);for(let i=1;i<=k;i++)p*=mu/i;return p}
+export function soccer(home,away){let h=0,d=0,a=0;for(let i=0;i<=30;i++)for(let j=0;j<=30;j++){let p=poisson(home,i)*poisson(away,j);if(i>j)h+=p;else if(i===j)d+=p;else a+=p}let t=h+d+a;return {home:h/t,draw:d/t,away:a/t}}
