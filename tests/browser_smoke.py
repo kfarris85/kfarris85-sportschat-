@@ -1,0 +1,59 @@
+"""Local Chromium smoke test with clearly synthetic provider fixtures; start a local HTTP server first."""
+import datetime, json, os
+from playwright.sync_api import sync_playwright
+url=os.getenv("SPORTSCHAT_URL","http://127.0.0.1:8765")
+timestamp=datetime.datetime.now(datetime.timezone.utc).isoformat()
+event={'id':'123','date':timestamp,'status':{'type':{'state':'in','shortDetail':'Q2'}},'competitions':[{'competitors':[{'team':{'id':'a','displayName':'Fixture Away'},'homeAway':'away','score':'0'},{'team':{'id':'b','displayName':'Fixture Home'},'homeAway':'home','score':'21'}]}]}
+summary={'boxscore':{'teams':[{'team':{'displayName':'Fixture Home'},'statistics':[{'label':'Shots','displayValue':'10'}]}],'players':[{'team':{'displayName':'Fixture Home'},'statistics':[{'labels':['PTS'],'athletes':[{'athlete':{'id':'1','displayName':'Fixture Player'},'stats':['21']}]}]}]}}
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=['--no-sandbox'])
+    for width in [390,1280]:
+        page=b.new_page(viewport={'width':width,'height':850})
+        errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
+        provider={'fail':False,'calls':0}
+        def route(r):
+            if 'summary?' in r.request.url: return r.fulfill(json=summary)
+            provider['calls']+=1
+            if provider['fail']: return r.fulfill(status=503,body='offline')
+            return r.fulfill(json={'events':[event] if '/nba/' in r.request.url else []})
+        page.route('https://site.api.espn.com/**',route)
+        page.route('https://raw.githubusercontent.com/**',lambda r:r.fulfill(status=503,body='offline'))
+        page.clock.install()
+        page.goto(url)
+        page.get_by_text('Fixture Away',exact=False).first.wait_for()
+        assert page.locator('body').evaluate('(e)=>e.scrollWidth<=window.innerWidth')
+        before=provider['calls']; page.clock.fast_forward(46000)
+        page.wait_for_function("document.querySelector('#refresh') && !document.querySelector('#refresh').disabled")
+        assert provider['calls']>before
+        page.get_by_role('button',name='Live',exact=True).click()
+        page.get_by_role('button',name='Toggle watchlist for Fixture Away versus Fixture Home').click()
+        page.get_by_role('button',name='Watchlist',exact=True).click()
+        assert page.get_by_text('Fixture Home',exact=False).count()>0
+        page.get_by_role('button',name='Game details ›').click()
+        page.get_by_text('Fixture Player',exact=True).wait_for()
+        page.get_by_role('button',name='Players',exact=True).click()
+        page.get_by_text('Fixture Player',exact=True).wait_for()
+        page.get_by_role('button',name='Games',exact=True).click()
+        provider['fail']=True
+        page.get_by_role('button',name='Refresh',exact=True).click()
+        page.get_by_text('delayed/fallback',exact=False).wait_for()
+        assert page.get_by_text('Fixture Home',exact=False).count()>0
+        provider['fail']=False
+        page.get_by_role('button',name='Refresh',exact=True).click()
+        page.get_by_role('button',name='Refresh',exact=True).wait_for()
+        page.get_by_role('button',name='Toggle theme').click()
+        assert page.locator('body').evaluate('(e)=>e.scrollWidth<=window.innerWidth')
+        page.get_by_role('button',name='Model Lab',exact=True).click()
+        page.locator('#elo').click()
+        assert '57.1%' in page.locator('#eloout').inner_text()
+        page.locator('#poisson').click();assert 'draw:' in page.locator('#pout').inner_text()
+        page.locator('#grade').click();assert 'Brier' in page.locator('#gradeout').inner_text()
+        page.get_by_role('button',name='Games',exact=True).click()
+        page.get_by_role('button',name='Demo mode').click()
+        page.get_by_text('DEMO MODE',exact=False).wait_for()
+        page.get_by_role('button',name='All games').click()
+        assert page.get_by_text('Los Angeles',exact=False).count()>0
+        assert not errors,errors
+        print(f'{width}px: navigation, filters, watchlist, details, player box score, refresh failure retention, theme, models, demo passed')
+        page.close()
+    b.close()

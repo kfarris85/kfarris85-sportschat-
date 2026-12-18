@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {normalizeDirect,snapshotFeed,loadSlate,normalizeDetail,localDay} from '../src/data.js';
+const at='2026-12-18T15:00:00Z',day=localDay(at);
+const e={id:'123',date:at,status:{type:{state:'in',shortDetail:'Q2'}},competitions:[{competitors:[{team:{id:'a',displayName:'Away'},homeAway:'away',score:'0'},{team:{id:'b',displayName:'Home'},homeAway:'home',score:null}]}]};
+const payload={events:[e]};const events=normalizeDirect(payload,'NBA',at);
+const snap={schemaVersion:1,feeds:[{league:'NBA',ok:true,observedAt:at,events:events.map(g=>({...g,status:'in'}))}]};
+const response=data=>({ok:true,json:async()=>data});
+test('zero and missing score remain distinct',()=>{assert.equal(events[0].teams[0].score,0);assert.equal(events[0].teams[1].score,null)});
+test('invalid provider records fail rather than render',()=>{assert.throws(()=>normalizeDirect({},'NBA',at));assert.throws(()=>normalizeDirect({events:[e,e]},'NBA',at));assert.throws(()=>normalizeDirect({events:[{...e,date:'oops'}]},'NBA',at))});
+test('direct provider success and true empty slate do not fetch snapshot',async()=>{let calls=0;let f=await loadSlate(['NBA'],day,async()=>{calls++;return response({events:[]})});assert.equal(calls,1);assert.equal(f[0].unavailable,undefined);assert.deepEqual(f[0].events,[])});
+test('provider failure uses labeled snapshot fallback',async()=>{const f=await loadSlate(['NBA'],day,async url=>url.includes('raw.githubusercontent')?response(snap):{ok:false,status:503});assert.equal(f[0].degraded,true);assert.equal(f[0].events[0].source,'ESPN snapshot');assert.equal(f[0].events[0].observedAt,at)});
+test('malformed or wrong day snapshot cannot masquerade as empty schedule',async()=>{assert.equal(snapshotFeed(snap,'NBA','1999-01-01'),null);assert.equal(snapshotFeed({...snap,schemaVersion:2},'NBA',day),null);const f=await loadSlate(['NBA'],day,async()=>{throw Error('offline')});assert.equal(f[0].unavailable,true)});
+test('fallback request is shared across failed leagues',async()=>{let snapshots=0;await loadSlate(['NBA','NFL'],day,async url=>{if(url.includes('raw.githubusercontent')){snapshots++;return response(snap)}return {ok:false,status:503}});assert.equal(snapshots,1)});
+test('details include real rows and exclude DNP',()=>{const d=normalizeDetail({boxscore:{teams:[{team:{displayName:'Home'},statistics:[{label:'Shots',displayValue:'10'}]}],players:[{team:{displayName:'Home'},statistics:[{labels:['PTS'],athletes:[{athlete:{id:'1',displayName:'Starter'},stats:['10']},{athlete:{id:'2',displayName:'Reserve'},didNotPlay:true,stats:['0']}]}]}]}});assert.equal(d.stats[0].rows[0].value,'10');assert.equal(d.players[0].rows.length,1);assert.throws(()=>normalizeDetail({}))});
