@@ -5,9 +5,23 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm test
+      - run: node --check src/app.js && node --check src/data.js
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright==1.51.0
+      - run: python -m playwright install --with-deps chromium
+      - name: Browser smoke tests (synthetic fixtures)
+        run: |
+          python -m http.server 8765 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in {1..10}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
+          python tests/browser_smoke.py
