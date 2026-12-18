@@ -1,2 +1,100 @@
-import {demo,leagues,scores} from './data.js';import {elo,soccer,brier,logloss} from './model.js';
-const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');let page='home',league='All',live=false,seq=0,filter='all',watch=new Set(JSON.parse(localStorage.getItem('sc_watch')||'[]'));const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',intel:'Intelligence',lab:'Model Lab'};const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));function card(g){return '<article class="card"><button class="watch" data-watch="'+esc(g.league+':'+g.id)+'" aria-label="Toggle watchlist">'+(watch.has(g.league+':'+g.id)?'★':'☆')+'</button><small>'+esc(g.league)+' · '+esc(g.status)+'</small>'+g.teams.map(t=>'<div class="score"><span>'+esc(t.name)+'</span><b>'+esc(t.score)+'</b></div>').join('')+'<p class="muted">Forecast unavailable — model not validated</p></article>'}async function render(){let token=++seq;page=pages[location.hash.slice(1)]?location.hash.slice(1):'home';$('nav').innerHTML=Object.entries(pages).map(([k,v])=>'<button class="'+(k===page?'active':'')+'" data-page="'+k+'">'+v+'</button>').join('');notice.textContent='Prototype · No validated forecasts';app.innerHTML='<h1>'+pages[page]+'</h1>';if(['home','games','arena'].includes(page)){app.innerHTML+='<p class="muted">Scores and game intelligence</p><div class="metrics" id="metrics"></div><div class="filters"><button data-filter="all">All games</button><button data-filter="in">Live</button><button data-filter="pre">Upcoming</button><button data-filter="post">Final</button><button data-filter="watch">Watchlist</button></div><select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select> <button id="mode">'+(live?'Use demo':'Load live scores')+'</button><div id="board" class="grid" style="margin-top:16px"></div>'; $('league').onchange=e=>{league=e.target.value;render()};$('mode').onclick=()=>{live=!live;render()};let rows=demo.filter(g=>league==='All'||g.league===league);if(live){notice.textContent='Loading ESPN scores…';let ls=league==='All'?Object.keys(leagues):[league];let result=await Promise.allSettled(ls.map(scores));if(token!==seq)return;rows=result.flatMap(x=>x.status==='fulfilled'?x.value:[]);notice.textContent='ESPN · fetched '+new Date().toLocaleTimeString()+' · '+result.filter(x=>x.status==='rejected').length+' feeds failed';}else notice.textContent='DEMO DATA — illustrative scores';$('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in').length],['Final',rows.filter(g=>g.state==='post').length],['Forecasts','Not validated']].map(([k,v])=>'<div class="card"><small>'+k+'</small><h2>'+v+'</h2></div>').join('');document.querySelectorAll('[data-filter]').forEach(b=>b.classList.toggle('active',b.dataset.filter===filter));$('board').innerHTML=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(g.league+':'+g.id):g.state===filter)).map(card).join('')||'<p>No games available.</p>';if(page==='arena')app.innerHTML+='<p class="muted">Detailed play-by-play and spatial charts are not yet implemented.</p>';}else if(page==='players'){app.innerHTML+='<div class="card"><h2>Historical frequency calculator</h2><p>Enter comma-separated historical results and a threshold.</p><input id="values" value="18,26,28,17,31,29,27,24,30"><input id="threshold" type="number" value="24"><button id="calc">Calculate</button><p id="out"></p></div>';$('calc').onclick=()=>{let a=$('values').value.split(',').map(x=>Number(x.trim())),t=Number($('threshold').value);$('out').textContent=a.every(Number.isFinite)&&Number.isFinite(t)?(100*a.filter(x=>x>=t).length/a.length).toFixed(1)+'% historical frequency; n='+a.length+' (not a forecast)':'Invalid input'}}else if(page==='lab'){app.innerHTML+='<div class="card"><h2>Experimental Elo</h2><input id="h" type="number" value="1550"><input id="a" type="number" value="1500"><button id="calc">Calculate</button><p id="out"></p></div>';$('calc').onclick=()=>{$('out').textContent=(elo(Number($('h').value),Number($('a').value))*100).toFixed(1)+'% illustrative home probability';}}else app.innerHTML+='<div class="card"><h2>Research and validation</h2><p>Independent forecasts, chronological backtests, calibration and data provenance are planned. No production model results available.</p></div>'} app.onclick=e=>{let f=e.target.dataset.filter,w=e.target.dataset.watch;if(f){filter=f;render()}if(w){watch.has(w)?watch.delete(w):watch.add(w);localStorage.setItem('sc_watch',JSON.stringify([...watch]));render()}}; $('nav').onclick=e=>{if(e.target.dataset.page)location.hash=e.target.dataset.page};$('theme').onclick=()=>document.body.classList.toggle('light');window.addEventListener('hashchange',render);render();
+import {leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.2.0';
+import {elo,soccer,brier,logloss} from './model.js';
+const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
+const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',intel:'Intelligence',lab:'Model Lab'};
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}}
+function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
+const saved=get('sc_watch',[]), watch=new Set(Array.isArray(saved)?saved:[]);
+let page='home',league='All',day=localDay(),mode='live',filter='all',feeds=[],busy=false,seq=0,detailSeq=0,selected=null,detail=null,detailError='',detailBusy=false;
+document.body.classList.toggle('light',get('sc_theme','dark')==='light');
+const key=g=>g.league+':'+g.id;
+const time=t=>t&&Number.isFinite(Date.parse(t))?new Date(t).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'Unknown';
+const age=t=>Math.max(0,Math.floor((Date.now()-Date.parse(t))/60000));
+const allRows=()=>mode==='demo'?demo.filter(g=>league==='All'||g.league===league):feeds.flatMap(f=>f.events);
+const detailGame=()=>selected;
+const score=g=>[...g.teams].sort((a,b)=>Number(a.home)-Number(b.home)).map(t=>'<div class="score"><span>'+esc(t.name)+' '+(t.home?'<small>HOME</small>':'')+'</span><b>'+esc(t.score??'—')+'</b></div>').join('');
+function card(g){return '<article class="card"><div class="row"><span class="pill '+(g.state==='in'?'live':'')+'">'+esc(g.league)+' · '+esc(g.status)+'</span><button class="watch" data-watch="'+esc(key(g))+'" aria-label="Toggle watchlist for '+esc(g.teams.map(t=>t.name).join(' versus '))+'" aria-pressed="'+watch.has(key(g))+'">'+(watch.has(key(g))?'★':'☆')+'</button></div>'+score(g)+'<small>'+esc(g.start?time(g.start):'Illustrative game')+'</small><p class="'+(g.degraded?'warn':'muted')+'"><small>'+esc(g.source)+' · '+(mode==='demo'?'sample data':esc(time(g.observedAt))+(g.degraded?' · delayed':''))+'</small></p><div class="actions"><button data-game="'+esc(key(g))+'">Game details ›</button></div></article>'}
+function nav(){ $('nav').innerHTML=Object.entries(pages).map(([k,v])=>'<button class="'+(k===page?'active':'')+'" data-page="'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</button>').join('') }
+function status(){
+ if(mode==='demo'){notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
+ const failed=feeds.filter(f=>f.unavailable).map(f=>f.league);
+ const delayed=feeds.filter(f=>f.degraded).map(f=>f.league);
+ notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'')+' · forecasts not validated';
+}
+function scoreboardShell(){
+ app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Scores, schedules and matchups</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
+ board();
+}
+function board(){
+ status();if(!$('board'))return;
+ const rows=allRows(), visible=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(key(g)):filter===g.state));
+ $('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in').length],['Upcoming',rows.filter(g=>g.state==='pre').length],['Final',rows.filter(g=>g.state==='post').length]].map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join('');
+ document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
+ $('board').innerHTML=visible.map(card).join('')||'<div class="empty">'+(busy?'Loading scores…':feeds.some(f=>f.unavailable||f.degraded)&&mode==='live'?'No matching games in available feeds. Some data may be incomplete.':'No games match these filters.')+'</div>';
+ $('refresh').disabled=busy||mode==='demo';
+}
+async function refresh(reset=false){
+ if(mode==='demo'){seq++;busy=false;board();return}
+ if(busy&&!reset)return;
+ const token=++seq, keys=league==='All'?Object.keys(leagues):[league], requestedDay=day;
+ if(reset)feeds=[];
+ busy=true;board();
+ const next=await loadSlate(keys,requestedDay);
+ if(token!==seq)return;
+ feeds=next.map(f=>{
+  if(f.unavailable){const prior=feeds.find(p=>p.league===f.league&&!p.unavailable);if(prior)return {...prior,degraded:true,error:f.error,events:prior.events.map(g=>({...g,degraded:true}))}}
+  return {...f,events:f.events.map(g=>({...g,degraded:f.degraded||age(g.observedAt)>2}))};
+ });
+ busy=false;
+ if(selected){const updated=allRows().find(g=>key(g)===key(selected));if(updated)selected=updated}
+ board();if(page==='arena'&&selected){showDetail(); if(!detailBusy&&selected.state==='in'&&mode==='live')fetchDetail()}
+}
+function statTables(d){return d.stats.map(t=>'<div class="card"><h3>'+esc(t.name)+'</h3><div class="table-wrap"><table><tbody>'+t.rows.map(r=>'<tr><td>'+esc(r.label)+'</td><td>'+esc(r.value)+'</td></tr>').join('')+'</tbody></table></div></div>').join('')}
+function playerTables(d){return d.players.filter(g=>g.rows.length).map(g=>'<section class="card"><h3>'+esc(g.team)+' · '+esc(g.category||'Box score')+'</h3><div class="table-wrap"><table><thead><tr><th>Player</th>'+g.labels.map(l=>'<th>'+esc(l)+'</th>').join('')+'</tr></thead><tbody>'+g.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+r.values.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')}
+function showDetail(){
+ if(page!=='arena')return;
+ const g=detailGame();
+ app.innerHTML='<div class="row"><h1>Game details</h1><button data-page="games">← Games</button></div>';
+ if(!g){app.innerHTML+='<p>Choose a game from the scoreboard.</p><button data-page="games">Browse games</button>';return}
+ app.innerHTML+='<div class="details"><section class="card"><div class="row"><span class="pill '+(g.state==='in'?'live':'')+'">'+esc(g.league)+' · '+esc(g.status)+'</span><button id="detailRefresh" '+(detailBusy||mode==='demo'?'disabled':'')+'>Refresh details</button></div>'+score(g)+'<p class="muted">'+esc(g.venue||detail?.venue||'Venue unavailable')+' · '+esc(time(g.start))+'</p><p class="muted">'+esc(g.source)+' · '+esc(time(g.observedAt))+(g.degraded?' · delayed':'')+'</p><p>'+esc(g.broadcast||'')+'</p></section>'+ (mode==='demo'?'<p>Demo game — no actual box score.</p>':detailBusy?'<p>Loading game statistics…</p>':'')+(detailError?'<p class="warn">'+esc(detailError)+'</p>':'')+(detail?'<small>Box score retrieved '+esc(time(detail.observedAt))+'</small><h2>Team statistics</h2>'+(statTables(detail)||'<p>No team statistics available yet.</p>')+'<h2>Player box score</h2>'+(playerTables(detail)||'<p>No player statistics available yet.</p>'):'')+'</div>';
+}
+async function fetchDetail(){
+ const g=selected;if(!g||mode==='demo'||detailBusy)return;
+ const token=++detailSeq;detailBusy=true;detailError='';showDetail();
+ try{const d=await loadDetail(g.league,g.id);if(token!==detailSeq)return;detail=d}
+ catch{if(token!==detailSeq)return;detailError='Game details unavailable. Retry shortly.'}
+ finally{if(token===detailSeq){detailBusy=false;showDetail();if(page==='players')render()}}
+}
+function render(){
+ const next=location.hash.slice(1).split('/')[0];page=Object.hasOwn(pages,next)?next:'home';nav();status();
+ if(page==='home'||page==='games'){scoreboardShell();if(mode==='live'&&!feeds.length&&!busy)refresh();return}
+ if(page==='arena'){showDetail();return}
+ if(page==='players'){app.innerHTML='<h1>Players</h1><p class="muted">Real player box scores from the selected match. Historical trends and streaks are not yet available.</p>'+(detail?'<p>'+esc(selected?.teams.map(t=>t.name).join(' vs '))+' · 1 game; not a predictive sample.</p>'+ (playerTables(detail)||'<p>No player statistics available.</p>'):'<button data-page="games">Select a game to view players</button>');return}
+ if(page==='intel'){app.innerHTML='<h1>Intelligence</h1><section class="card"><h2>Model development</h2><p>Production forecasts are disabled pending historical validation. Explore experimental calculators in Model Lab.</p><button data-page="lab">Model Lab</button></section>';return}
+ app.innerHTML='<h1>Model Lab</h1><p class="muted">Experimental input only. No validated forecasts.</p><div class="stack"><section class="card"><h2>Elo baseline</h2><label>Home rating <input id="h" type="number" value="1550"></label> <label>Away rating <input id="a" type="number" value="1500"></label> <button id="elo">Calculate</button><p id="eloout"></p></section><section class="card"><h2>Soccer goal distribution</h2><label>Home goals <input id="hg" type="number" value="1.5" step=".1" min="0" max="10"></label> <label>Away goals <input id="ag" type="number" value="1.1" step=".1" min="0" max="10"></label> <button id="poisson">Calculate</button><p id="pout"></p></section><section class="card"><h2>Forecast evaluation</h2><label>Probability:outcome pairs <input id="pairs" value="0.7:1,0.6:0,0.4:0,0.8:1"></label> <button id="grade">Evaluate</button><p id="gradeout"></p></section></div>';
+}
+function changeMode(){mode=mode==='demo'?'live':'demo';selected=null;detail=null;detailSeq++;detailBusy=false;refresh(true);render()}
+document.addEventListener('change',e=>{
+ if(e.target.id==='league'){league=e.target.value;refresh(true)}
+ if(e.target.id==='day'&&e.target.value){day=e.target.value;refresh(true)}
+});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.page){location.hash=b.dataset.page;return}
+ if(b.dataset.filter){filter=b.dataset.filter;board();return}
+ if(b.dataset.watch){const w=b.dataset.watch;watch.has(w)?watch.delete(w):watch.add(w);save('sc_watch',[...watch]);board();return}
+ if(b.dataset.game){selected=allRows().find(g=>key(g)===b.dataset.game);detail=null;detailError='';detailSeq++;detailBusy=false;location.hash='arena';page='arena';nav();showDetail();fetchDetail();return}
+ if(b.id==='theme'){document.body.classList.toggle('light');save('sc_theme',document.body.classList.contains('light')?'light':'dark')}
+ if(b.id==='mode')changeMode();
+ if(b.id==='refresh'){refresh()}
+ if(b.id==='today'){day=localDay();$('day').value=day;refresh(true)}
+ if(b.id==='detailRefresh'){fetchDetail()}
+ if(b.id==='elo'){try{const h=$('h').valueAsNumber,a=$('a').valueAsNumber;$('eloout').textContent=(elo(h,a)*100).toFixed(1)+'% illustrative home probability'}catch{$('eloout').textContent='Invalid input'}}
+ if(b.id==='poisson'){const h=$('hg').valueAsNumber,a=$('ag').valueAsNumber;if(![h,a].every(x=>Number.isFinite(x)&&x>=0&&x<=10)){$('pout').textContent='Use expected goals from 0 to 10';return}const r=soccer(h,a);$('pout').textContent=Object.entries(r).map(([k,v])=>k+': '+(v*100).toFixed(1)+'%').join(' · ')}
+ if(b.id==='grade'){const pairs=$('pairs').value.split(',').map(s=>s.trim().match(/^(\d*\.?\d+)\s*:\s*([01])$/));if(pairs.some(p=>!p||Number(p[1])>1)){$('gradeout').textContent='Invalid input';return}const rows=pairs.map(p=>({p:Number(p[1]),y:Number(p[2])}));$('gradeout').textContent='n='+rows.length+' · Brier '+brier(rows).toFixed(4)+' · Log loss '+logloss(rows).toFixed(4)}
+});
+window.addEventListener('hashchange',render);
+const auto=()=>{if(!document.hidden&&mode==='live'&&['home','games','arena'].includes(page))refresh()};
+setInterval(auto,45000);document.addEventListener('visibilitychange',auto);
+render();
