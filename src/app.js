@@ -1,4 +1,4 @@
-import {leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.2.0';
+import {leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.2.1';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',intel:'Intelligence',lab:'Model Lab'};
@@ -20,7 +20,9 @@ function status(){
  if(mode==='demo'){notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
  const failed=feeds.filter(f=>f.unavailable).map(f=>f.league);
  const delayed=feeds.filter(f=>f.degraded).map(f=>f.league);
- notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'')+' · forecasts not validated';
+ const stamps=feeds.filter(f=>!f.unavailable&&Number.isFinite(Date.parse(f.observedAt))).map(f=>Date.parse(f.observedAt));
+ const freshness=stamps.length?' · oldest feed retrieved '+time(new Date(Math.min(...stamps)).toISOString())+' ('+age(new Date(Math.min(...stamps)).toISOString())+' min ago)':'';
+ notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +freshness+' · forecasts not validated';
 }
 function scoreboardShell(){
  app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Scores, schedules and matchups</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
@@ -40,7 +42,8 @@ async function refresh(reset=false){
  const token=++seq, keys=league==='All'?Object.keys(leagues):[league], requestedDay=day;
  if(reset)feeds=[];
  busy=true;board();
- const next=await loadSlate(keys,requestedDay);
+ let next;
+ try{next=await loadSlate(keys,requestedDay)}catch(error){next=keys.map(league=>({league,events:[],unavailable:true,error:String(error?.message??error)}))}
  if(token!==seq)return;
  feeds=next.map(f=>{
   if(f.unavailable){const prior=feeds.find(p=>p.league===f.league&&!p.unavailable);if(prior)return {...prior,degraded:true,error:f.error,events:prior.events.map(g=>({...g,degraded:true}))}}
