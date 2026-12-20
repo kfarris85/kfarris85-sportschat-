@@ -13,3 +13,24 @@ test('provider failure uses labeled snapshot fallback',async()=>{const f=await l
 test('malformed or wrong day snapshot cannot masquerade as empty schedule',async()=>{assert.equal(snapshotFeed(snap,'NBA','1999-01-01'),null);assert.equal(snapshotFeed({...snap,schemaVersion:2},'NBA',day),null);const f=await loadSlate(['NBA'],day,async()=>{throw Error('offline')});assert.equal(f[0].unavailable,true)});
 test('fallback request is shared across failed leagues',async()=>{let snapshots=0;await loadSlate(['NBA','NFL'],day,async url=>{if(url.includes('raw.githubusercontent')){snapshots++;return response(snap)}return {ok:false,status:503}});assert.equal(snapshots,1)});
 test('details include real rows and exclude DNP',()=>{const d=normalizeDetail({boxscore:{teams:[{team:{displayName:'Home'},statistics:[{label:'Shots',displayValue:'10'}]}],players:[{team:{displayName:'Home'},statistics:[{labels:['PTS'],athletes:[{athlete:{id:'1',displayName:'Starter'},stats:['10']},{athlete:{id:'2',displayName:'Reserve'},didNotPlay:true,stats:['0']}]}]}]}});assert.equal(d.stats[0].rows[0].value,'10');assert.equal(d.players[0].rows.length,1);assert.throws(()=>normalizeDetail({}))});
+
+import {reconcile,nbaSchedule} from '../src/data.js';
+test('Eastern date respects winter and daylight time',()=>{
+ assert.equal(localDay('2026-12-20T04:30Z'),'2026-12-19');
+ assert.equal(localDay('2026-07-20T04:30Z'),'2026-07-20');
+});
+test('older fallback cannot roll scores back or relabel them fresh',()=>{
+ const prior={events,observedAt:at};
+ const retained=reconcile({events:[],degraded:true,observedAt:'2026-12-17T10:00Z'},prior);
+ assert.equal(retained.events[0].observedAt,at);
+ assert.equal(retained.events[0].degraded,true);
+ assert.equal(reconcile(prior,retained).degraded,false);
+});
+test('schedule uses season ending year and excludes later or incomplete games',async()=>{
+ const game={id:'1',date:at,competitions:[{status:{type:{completed:true}}}]};
+ const games=await nbaSchedule('2',day,async url=>{
+  assert.match(url,/season=2027&seasontype=2/);
+  return response({events:[game,{...game,id:'2',date:'2026-12-22T12:00Z'},{...game,id:'3',competitions:[]}]});
+ });
+ assert.deepEqual(games.map(g=>g.id),['1']);
+});

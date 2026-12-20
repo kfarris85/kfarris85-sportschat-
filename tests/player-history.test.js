@@ -10,3 +10,8 @@ test('missing player is excluded, not a zero',async()=>{
  const r=await collectPlayerHistory(games,{playerId:'p',category:'stats',label:'PTS',threshold:0,limit:1,loadDetail:async()=>({players:[]})});
  assert.equal(r.eligibleGames,0);assert.equal(r.hitRate,null);assert.equal(r.coverageComplete,false);
 });
+test('explicit DNP overrides placeholder zero',async()=>{
+ const r=await collectPlayerHistory(games,{playerId:'p',category:'stats',label:'PTS',threshold:0,limit:1,loadDetail:async()=>({players:[{category:'stats',labels:['PTS'],dnp:['p'],rows:[{id:'p',values:['0']}]}]})});
+ assert.equal(r.eligibleGames,0);
+ assert.equal(r.logs[0].didNotPlay,true);
+});

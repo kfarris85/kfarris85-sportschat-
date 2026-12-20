@@ -1,7 +1,15 @@
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
-export const localDay=(value=new Date())=>{const d=new Date(value);return Number.isFinite(+d)?[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-'):null};
+const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+export const localDay=(value=new Date())=>Number.isFinite(+new Date(value))?calendar.format(new Date(value)):null;
+export function reconcile(feed,prior){
+ const retain=prior&&!prior.unavailable&&(feed.unavailable||
+   (feed.degraded&&Date.parse(feed.observedAt)<=Date.parse(prior.observedAt)));
+ const chosen=retain?prior:feed;
+ const degraded=Boolean(retain||feed.degraded);
+ return {...chosen,error:feed.error,degraded,events:chosen.events.map(game=>({...game,degraded}))};
+}
 const validTime=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
 const numberScore=x=>x===null||x===undefined||x===''?null:typeof x==='number'||typeof x==='string'?Number(x):NaN;
 const text=(v,otherwise='')=>typeof v==='string'?v:otherwise;
@@ -22,7 +30,7 @@ export function normalizeDirect(payload,league,observedAt){
 export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
  const f=payload.feeds.find(f=>f.league===league&&f.ok===true);
- if(!f||!validTime(f.observedAt)||!Array.isArray(f.events))return null;
+ if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
  const seen=new Set(), events=[];
  for(const e of f.events){
   if(!e||e.league!==league||typeof e.id!=='string'||!e.id||seen.has(e.id)||!validTime(e.start)||!validTeams(e.teams)) return null;
@@ -41,7 +49,7 @@ export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.
  try{
   const url=provider+leagues[league]+'/scoreboard?dates='+day.replaceAll('-','')+(league==='NCAAF'?'&groups=80&limit=400':league==='NCAAB'?'&groups=50&limit=400':'');
   const payload=await json(url,fetcher);const observedAt=new Date().toISOString();
-  return {league,events:normalizeDirect(payload,league,observedAt),source:'ESPN direct',observedAt,degraded:false};
+  return {league,events:normalizeDirect(payload,league,observedAt).filter(g=>localDay(g.start)===day),source:'ESPN direct',observedAt,degraded:false};
  }catch(error){
   const fallback=snapshotFeed(await snapshot().catch(()=>null),league,day);
   if(fallback)return {...fallback,error:String(error.message)};
@@ -57,7 +65,7 @@ export async function loadSlate(keys,day,fetcher=fetch){
 export function normalizeDetail(d){
  if(!d||typeof d!=='object'||(!d.header&&!d.boxscore&&!d.gameInfo))throw Error('Malformed game details');
  const stats=(d.boxscore?.teams??[]).map(t=>({name:text(t.team?.displayName,'Team'),rows:(t.statistics??[]).filter(s=>s.displayValue!=null).map(s=>({label:text(s.label)||text(s.name),value:String(s.displayValue)}))}));
- const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>({team:text(t.team?.displayName,'Team'),category:text(group.name),labels:group.labels??[],rows:(group.athletes??[]).filter(a=>!a.didNotPlay&&Array.isArray(a.stats)&&a.stats.length).map(a=>({id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),values:a.stats.map(String)}))})));
+ const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>({teamId:String(t.team?.id??""),dnp:(group.athletes??[]).filter(a=>a.didNotPlay).map(a=>String(a.athlete?.id)),team:text(t.team?.displayName,'Team'),category:text(group.name),labels:group.labels??[],rows:(group.athletes??[]).filter(a=>!a.didNotPlay&&Array.isArray(a.stats)&&a.stats.length).map(a=>({id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),values:a.stats.map(String)}))})));
  return {venue:text(d.gameInfo?.venue?.fullName),stats,players,observedAt:new Date().toISOString()};
 }
 export async function loadDetail(league,id,fetcher=fetch){
@@ -65,3 +73,14 @@ export async function loadDetail(league,id,fetcher=fetch){
  return normalizeDetail(await json(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher));
 }
 export const demo=[{id:'demo1',league:'NBA',name:'Los Angeles vs Denver',status:'Q3 · 7:42',state:'in',teams:[{name:'Los Angeles',score:78},{name:'Denver',score:82,home:true}]},{id:'demo2',league:'NFL',name:'Kansas City vs Buffalo',status:'Q2 · 6:10',state:'in',teams:[{name:'Kansas City',score:10},{name:'Buffalo',score:14,home:true}]},{id:'demo3',league:'NHL',name:'New York vs Boston',status:'Final',state:'post',teams:[{name:'New York',score:2},{name:'Boston',score:3,home:true}]}].map(g=>({...g,source:'Demo',observedAt:null}));
+
+export async function nbaSchedule(teamId,day,fetcher=fetch){
+ if(!/^\d+$/.test(teamId))throw Error('Missing team');
+ const season=Number(day.slice(0,4))+Number(Number(day.slice(5,7))>=7);
+ const url=provider+'basketball/nba/teams/'+teamId+'/schedule?season='+season+'&seasontype=2';
+ const data=await json(url,fetcher);
+ if(!Array.isArray(data.events))throw Error('Schedule unavailable');
+ return data.events.filter(e=>e.competitions?.[0]?.status?.type?.completed===true &&
+   /^\d+$/.test(e.id)&&localDay(e.date)&&localDay(e.date)<=day)
+   .map(e=>({id:String(e.id),start:e.date,state:'post',league:'NBA',name:e.shortName}));
+}

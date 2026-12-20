@@ -1,4 +1,4 @@
-import { summarizeStreak } from './streaks.js';
+import { summarizeStreak } from './streaks.js?v=0.3.0';
 // Bounded completed-game sample; callers must supply games for the selected team.
 // A missing box score is not a zero or a confirmed DNP.
 export async function collectPlayerHistory(games, {playerId, category, label, threshold, loadDetail, limit=10}) {
@@ -9,11 +9,12 @@ export async function collectPlayerHistory(games, {playerId, category, label, th
   let failed=0;
   for(const g of selected){
     let detail;
-    try { detail=await loadDetail(g.league,g.id); } catch { failed++; continue; }
+    try { detail=await loadDetail(g.league,g.id); } catch { failed++; logs.push({gameId:g.id,start:g.start,final:true,value:null,failed:true}); continue; }
+    const didNotPlay=detail.players?.some(p=>p.dnp?.includes(playerId))??false;
     const matches=(detail?.players??[]).filter(p=>p.category===category && p.labels?.includes(label)).flatMap(p=>p.rows.filter(r=>r.id===playerId).map(r=>r.values[p.labels.indexOf(label)]));
-    const raw=matches.length===1?matches[0]:null;
+    const raw=!didNotPlay&&matches.length===1?matches[0]:null;
     const value=typeof raw==='string' && /^-?\d+(?:\.\d+)?$/.test(raw.trim())?Number(raw):null;
-    logs.push({gameId:g.id,start:g.start,final:true,value});
+    logs.push({gameId:g.id,start:g.start,final:true,value,didNotPlay});
   }
   return {...summarizeStreak(logs,threshold),requestedGames:selected.length,failed,coverageComplete:failed===0 && logs.every(r=>Number.isFinite(r.value)),logs};
 }
