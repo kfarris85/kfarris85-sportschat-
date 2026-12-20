@@ -8,3 +8,9 @@ Branch CI must pass unit and browser tests before merging. Verify the GitHub Pag
 
 ## Development log — Dec 18, 2026
 Replaced demo-first dashboard with live-first scoreboard, date/league/status filters, robust saved watchlist, 45-second foreground refresh, explicit per-event provenance, direct-provider/snapshot fallback and interactive team/player box score detail. Ten local unit tests pass. Local Chromium executable missing; browser smoke test added to CI for 390/1280px, with synthetic provider fixtures. Historical player analytics and live endpoint validation remain outstanding. Original Game Center and Streak Board remain untouched.
+
+### v0.3.0 beta
+
+Scoreboard dates and tip times use Eastern time. Today follows midnight on the visible board. An explicitly selected date stays pinned. Foreground scoreboards poll every 45 seconds. Delayed results retain their retrieval time and stay out of the Live count. GitHub schedule delivery is best effort.
+
+For Streakboard, choose NBA, select a historical date, open Game details, then open Streakboard. Choose a player, counting stat and inclusive threshold. The sample covers up to ten completed regular-season games for that team through that date within a single season. It excludes other teams after trades, DNPs and unavailable values. A streak describes eligible games only. No forecast is produced.
