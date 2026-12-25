@@ -7,7 +7,7 @@ event={'id':'123','date':timestamp,'status':{'type':{'state':'in','shortDetail':
 summary={'boxscore':{'teams':[{'team':{'id':'2','displayName':'Fixture Home'},'statistics':[{'label':'Shots','displayValue':'10'}]}],'players':[{'team':{'id':'2','displayName':'Fixture Home'},'statistics':[{'labels':['PTS'],'athletes':[{'athlete':{'id':'1','displayName':'Fixture Player'},'stats':['21']}]}]}]}}
 with sync_playwright() as p:
     b=p.chromium.launch(executable_path=os.getenv("CHROMIUM"),args=['--no-sandbox'])
-    for width in [390,1280]:
+    for width in [320,390,1280]:
         page=b.new_page(viewport={'width':width,'height':850})
         errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
         provider={'fail':False,'calls':0}
@@ -61,5 +61,18 @@ with sync_playwright() as p:
         assert page.get_by_text('Los Angeles',exact=False).count()>0
         assert not errors,errors
         print(f'{width}px: navigation, filters, watchlist, details, player box score, refresh failure retention, theme, models, demo passed')
+        # A newly assembled snapshot must not disguise old source observations.
+        provider['fail']=True
+        original=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(hours=7)).isoformat()
+        snapshot={'schemaVersion':1,'generatedAt':timestamp,'feeds':[{'league':'NBA','ok':True,'observedAt':original,'responseAt':original,'events':[{
+            'id':'123','league':'NBA','start':timestamp,'status':'in','teams':[
+              {'id':'1','name':'Away','score':1,'home':False},{'id':'2','name':'Home','score':0,'home':True}]}]}]}
+        page.route('https://raw.githubusercontent.com/**',lambda r:r.fulfill(json=snapshot))
+        page.reload()
+        page.locator('#notice:has-text("STALE")').wait_for()
+        assert page.locator('.live').count()==0
+        assert 'HTTP Date' in page.locator('.card').first.inner_text()
+        page.click('[data-filter=in]')
+        assert page.locator('.card').count()==0
         page.close()
     b.close()

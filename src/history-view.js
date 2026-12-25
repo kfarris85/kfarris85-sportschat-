@@ -1,5 +1,5 @@
-import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.0';
-import {collectPlayerHistory} from './player-history.js?v=0.3.0';
+import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.1';
+import {collectPlayerHistory} from './player-history.js?v=0.3.1';
 
 export function mountHistory(root,game,detail,esc){
  root.innerHTML='<h1>Streakboard</h1><p>NBA · Last 10 completed regular-season team games in the selected season through the selected date (ET).</p><button data-page="games">Choose an NBA game</button><section id="history"></section>';
@@ -34,9 +34,12 @@ export function mountHistory(root,game,detail,esc){
           return loadDetail(...args);
         }});
      const {eligibleGames:n,hits,current,requestedGames,logs,failed}=result;
+     const dnp=logs.filter(r=>r.didNotPlay).length;
+     const unknown=requestedGames-n-dnp;
+     const streak=unknown?'Streak unavailable (missing results)':'Streak '+current;
      output.innerHTML='<h2>'+esc(player.name)+' · '+label+' ≥ '+threshold+'</h2>'+
-       '<p>'+(n?hits+' hits in '+n+' eligible games · Streak '+current:'No eligible games')+
-       ' · '+requestedGames+' team games · '+failed+' failed requests</p>'+
+       '<p>'+(n?hits+' hits in '+n+' eligible games · '+streak:'No eligible games')+
+       ' · '+requestedGames+' team games · '+dnp+' DNP · '+unknown+' unknown · '+failed+' failed requests</p>'+
        (n<requestedGames?'<p class="warn">Incomplete sample · See exclusions below.</p>':'')+
        '<div class="table-wrap"><table><thead><tr><th>Date (ET)</th><th>Matchup</th><th>'+label+'</th><th>Result</th></tr></thead><tbody>'+
        logs.map(row=>'<tr><td>'+localDay(row.start)+'</td><td>'+esc(games.find(g=>g.id===row.gameId)?.name||row.gameId)+

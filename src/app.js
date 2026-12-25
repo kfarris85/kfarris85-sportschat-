@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.0';
-import {reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.0';
+import {mountHistory} from './history-view.js?v=0.3.1';
+import {stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.1';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -16,15 +16,24 @@ const age=t=>Math.max(0,Math.floor((Date.now()-Date.parse(t))/60000));
 const allRows=()=>mode==='demo'?demo.filter(g=>league==='All'||g.league===league):feeds.flatMap(f=>f.events);
 const detailGame=()=>selected;
 const score=g=>[...g.teams].sort((a,b)=>Number(a.home)-Number(b.home)).map(t=>'<div class="score"><span>'+esc(t.name)+' '+(t.home?'<small>HOME</small>':'')+'</span><b>'+esc(t.score??'—')+'</b></div>').join('');
-function card(g){return '<article class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button class="watch" data-watch="'+esc(key(g))+'" aria-label="Toggle watchlist for '+esc(g.teams.map(t=>t.name).join(' versus '))+'" aria-pressed="'+watch.has(key(g))+'">'+(watch.has(key(g))?'★':'☆')+'</button></div>'+score(g)+'<small>'+esc(g.start?time(g.start):'Illustrative game')+'</small><p class="'+(g.degraded?'warn':'muted')+'"><small>'+esc(g.source)+' · '+(mode==='demo'?'sample data':esc(time(g.observedAt))+(g.degraded?' · delayed '+age(g.observedAt)+' min':''))+'</small></p><div class="actions"><button data-game="'+esc(key(g))+'">Game details ›</button></div></article>'}
+function provenance(g){
+ const original=g.responseAt||g.observedAt;
+ return 'retrieved '+esc(time(g.observedAt))+
+   (g.responseAt?' · HTTP Date '+esc(time(g.responseAt)):'')+
+   (g.generatedAt?' · assembled '+esc(time(g.generatedAt)):'')+
+   (g.degraded?' · '+(stale(g)?'STALE':'delayed')+' '+age(original)+' min':'');
+}
+function card(g){return '<article class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button class="watch" data-watch="'+esc(key(g))+'" aria-label="Toggle watchlist for '+esc(g.teams.map(t=>t.name).join(' versus '))+'" aria-pressed="'+watch.has(key(g))+'">'+(watch.has(key(g))?'★':'☆')+'</button></div>'+score(g)+'<small>'+esc(g.start?time(g.start):'Illustrative game')+'</small><p class="'+(g.degraded?'warn':'muted')+'"><small>'+esc(g.source)+' · '+(mode==='demo'?'sample data':provenance(g))+'</small></p><div class="actions"><button data-game="'+esc(key(g))+'">Game details ›</button></div></article>'}
 function nav(){ $('nav').innerHTML=Object.entries(pages).map(([k,v])=>'<button class="'+(k===page?'active':'')+'" data-page="'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</button>').join('') }
 function status(){
- if(mode==='demo'){notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
+ if(mode==='demo'){notice.classList.remove('warning');notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
  const failed=feeds.filter(f=>f.unavailable).map(f=>f.league);
  const delayed=feeds.filter(f=>f.degraded).map(f=>f.league);
+ const expired=feeds.filter(f=>f.events.some(g=>g.degraded&&stale(g))).map(f=>f.league);
+ notice.classList.toggle('warning',Boolean(expired.length||failed.length));
  const stamps=feeds.filter(f=>!f.unavailable&&Number.isFinite(Date.parse(f.observedAt))).map(f=>Date.parse(f.observedAt));
  const freshness=stamps.length?' · oldest feed retrieved '+time(new Date(Math.min(...stamps)).toISOString())+' ('+age(new Date(Math.min(...stamps)).toISOString())+' min ago)':'';
- notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +freshness+' · forecasts not validated';
+ notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +(expired.length?' · STALE: '+expired.join(', '):'')+freshness+' · forecasts not validated';
 }
 function scoreboardShell(){
  app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
@@ -60,19 +69,25 @@ function showDetail(){
  const g=detailGame();
  app.innerHTML='<div class="row"><h1>Game details</h1><button data-page="games">← Games</button></div>';
  if(!g){app.innerHTML+='<p>Choose a game from the scoreboard.</p><button data-page="games">Browse games</button>';return}
- app.innerHTML+='<div class="details"><section class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button id="detailRefresh" '+(detailBusy||mode==='demo'?'disabled':'')+'>Refresh details</button></div>'+score(g)+'<p class="muted">'+esc(g.venue||detail?.venue||'Venue unavailable')+' · '+esc(time(g.start))+'</p><p class="muted">'+esc(g.source)+' · '+esc(time(g.observedAt))+(g.degraded?' · delayed '+age(g.observedAt)+' min':'')+'</p><p>'+esc(g.broadcast||'')+'</p></section>'+ (mode==='demo'?'<p>Demo game — no actual box score.</p>':detailBusy?'<p>Loading game statistics…</p>':'')+(detailError?'<p class="warn">'+esc(detailError)+'</p>':'')+(detail?'<small>Box score retrieved '+esc(time(detail.observedAt))+'</small><h2>Team statistics</h2>'+(statTables(detail)||'<p>No team statistics available yet.</p>')+'<h2>Player box score</h2>'+(g.league==='NBA'?'<button data-page="streaks">Open Streakboard</button>':'')+''+(playerTables(detail)||'<p>No player statistics available yet.</p>'):'')+'</div>';
+ app.innerHTML+='<div class="details"><section class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button id="detailRefresh" '+(detailBusy||mode==='demo'?'disabled':'')+'>Refresh details</button></div>'+score(g)+'<p class="muted">'+esc(g.venue||detail?.venue||'Venue unavailable')+' · '+esc(time(g.start))+'</p><p class="muted">'+esc(g.source)+' · '+provenance(g)+'</p><p>'+esc(g.broadcast||'')+'</p></section>'+ (mode==='demo'?'<p>Demo game — no actual box score.</p>':detailBusy?'<p>Loading game statistics…</p>':'')+(detailError?'<p class="warn">'+esc(detailError)+'</p>':'')+(detail?'<small>Box score retrieved '+esc(time(detail.observedAt))+'</small><h2>Team statistics</h2>'+(statTables(detail)||'<p>No team statistics available yet.</p>')+'<h2>Player box score</h2>'+(g.league==='NBA'?'<button data-page="streaks">Open Streakboard</button>':'')+''+(playerTables(detail)||'<p>No player statistics available yet.</p>'):'')+'</div>';
 }
 async function fetchDetail(){
  const g=selected;if(!g||mode==='demo'||detailBusy)return;
  const token=++detailSeq;detailBusy=true;detailError='';showDetail();
  try{const d=await loadDetail(g.league,g.id);if(token!==detailSeq)return;detail=d}
- catch{if(token!==detailSeq)return;detailError='Game details unavailable. Retry shortly.'}
+ catch{if(token!==detailSeq)return;detailError=detail?'Refresh failed. Showing the previous box score.':'Game details unavailable. Retry shortly.'}
  finally{if(token===detailSeq){detailBusy=false;showDetail();if(['players','streaks'].includes(page))render()}}
 }
 function render(){
  const next=location.hash.slice(1).split('/')[0];page=Object.hasOwn(pages,next)?next:'home';nav();status();
- if(page==='home'||page==='games'){scoreboardShell();if(mode==='live'&&!feeds.length&&!busy)refresh();return}
- if(page==='arena'){showDetail();return}
+ if(page==='home'||page==='games'){
+   const rollover=followToday&&day!==localDay();
+   if(rollover)day=localDay();
+   scoreboardShell();
+   if(mode==='live'&&(rollover||!feeds.length||feeds.some(f=>f.unavailable||age(f.observedAt)>=1)))refresh(rollover);
+   return;
+ }
+ if(page==='arena'){showDetail();if(selected?.state==='in'&&mode==='live')refresh();return}
  if(page==='streaks'){mountHistory(app,selected,detail,esc);return}
  if(page==='players'){app.innerHTML='<h1>Players</h1><p class="muted">Real player box scores from the selected match. Choose an NBA game for history.</p><button data-page="streaks">Open Streakboard</button>'+(detail?'<p>'+esc(selected?.teams.map(t=>t.name).join(' vs '))+' · 1 game; not a predictive sample.</p>'+ (playerTables(detail)||'<p>No player statistics available.</p>'):'<button data-page="games">Select a game to view players</button>');return}
  if(page==='intel'){app.innerHTML='<h1>Intelligence</h1><section class="card"><h2>Model development</h2><p>Production forecasts are disabled pending historical validation. Explore experimental calculators in Model Lab.</p><button data-page="lab">Model Lab</button></section>';return}
@@ -81,7 +96,7 @@ function render(){
 function changeMode(){mode=mode==='demo'?'live':'demo';selected=null;detail=null;detailSeq++;detailBusy=false;refresh(true);render()}
 document.addEventListener('change',e=>{
  if(e.target.id==='league'){league=e.target.value;refresh(true)}
- if(e.target.id==='day'&&!e.target.value)e.target.value=day;
+ if(e.target.id==='day'&&!e.target.value){e.target.value=day;return}
  if(e.target.id==='day'&&e.target.value){day=e.target.value;followToday=false;refresh(true)}
 });
 document.addEventListener('click',e=>{
@@ -94,7 +109,7 @@ document.addEventListener('click',e=>{
  if(b.id==='mode')changeMode();
  if(b.id==='refresh'){refresh()}
  if(b.id==='today'){followToday=true;day=localDay();$('day').value=day;refresh(true)}
- if(b.id==='detailRefresh'){fetchDetail()}
+ if(b.id==='detailRefresh'){refresh();fetchDetail()}
  if(b.id==='elo'){try{const h=$('h').valueAsNumber,a=$('a').valueAsNumber;$('eloout').textContent=(elo(h,a)*100).toFixed(1)+'% illustrative home probability'}catch{$('eloout').textContent='Invalid input'}}
  if(b.id==='poisson'){const h=$('hg').valueAsNumber,a=$('ag').valueAsNumber;if(![h,a].every(x=>Number.isFinite(x)&&x>=0&&x<=10)){$('pout').textContent='Use expected goals from 0 to 10';return}const r=soccer(h,a);$('pout').textContent=Object.entries(r).map(([k,v])=>k+': '+(v*100).toFixed(1)+'%').join(' · ')}
  if(b.id==='grade'){const pairs=$('pairs').value.split(',').map(s=>s.trim().match(/^(\d*\.?\d+)\s*:\s*([01])$/));if(pairs.some(p=>!p||Number(p[1])>1)){$('gradeout').textContent='Invalid input';return}const rows=pairs.map(p=>({p:Number(p[1]),y:Number(p[2])}));$('gradeout').textContent='n='+rows.length+' · Brier '+brier(rows).toFixed(4)+' · Log loss '+logloss(rows).toFixed(4)}

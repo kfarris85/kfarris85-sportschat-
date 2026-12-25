@@ -14,3 +14,9 @@ Replaced demo-first dashboard with live-first scoreboard, date/league/status fil
 Scoreboard dates and tip times use Eastern time. Today follows midnight on the visible board. An explicitly selected date stays pinned. Foreground scoreboards poll every 45 seconds. Delayed results retain their retrieval time and stay out of the Live count. GitHub schedule delivery is best effort.
 
 For Streakboard, choose NBA, select a historical date, open Game details, then open Streakboard. Choose a player, counting stat and inclusive threshold. The sample covers up to ten completed regular-season games for that team through that date within a single season. It excludes other teams after trades, DNPs and unavailable values. A streak describes eligible games only. No forecast is produced.
+
+### v0.3.1 freshness and eligibility
+
+The scoreboard uses US Eastern dates. A delayed active game is marked stale at two minutes, other delayed results at thirty minutes. Snapshot cards show HTTP Date when available, retrieval and assembly separately. Direct ESPN responses do not expose Date through CORS here, so direct timestamps describe retrieval only. The clock is the provider's game clock. A failed box score refresh retains its previous timestamp. Unknown player results suppress the streak count while confirmed DNPs remain excluded.
+
+Rollback rehearsal on a disposable worktree: check out the release merge, run git revert --no-commit on that squash commit, compare the index tree with its parent, then run npm test and the browser smoke suite against a local server. For a live rollback use a new reviewed revert PR and verify Pages and the footer after CI. Never force-push main.

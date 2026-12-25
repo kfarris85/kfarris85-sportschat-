@@ -15,3 +15,10 @@ test('explicit DNP overrides placeholder zero',async()=>{
  assert.equal(r.eligibleGames,0);
  assert.equal(r.logs[0].didNotPlay,true);
 });
+test('misaligned columns, duplicate labels, negatives and invalid counts are unknown',async()=>{
+ for(const [labels,values] of [[['PTS','AST'],['10']],[['PTS','PTS'],['10','11']],[['PTS'],['-1']],[['PTS'],['1.2']],[['PTS'],['DNP']]]){
+  const r=await collectPlayerHistory(games,{playerId:'p',category:'stats',label:'PTS',threshold:0,limit:1,loadDetail:async()=>({players:[{category:'stats',labels,rows:[{id:'p',values}]}]})});
+  assert.equal(r.eligibleGames,0);
+  assert.equal(r.logs[0].value,null);
+ }
+});
