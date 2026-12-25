@@ -34,3 +34,14 @@ test('schedule uses season ending year and excludes later or incomplete games',a
  });
  assert.deepEqual(games.map(g=>g.id),['1']);
 });
+
+import {stale} from '../src/data.js';
+test('response time survives reassembly and governs stale status',()=>{
+ const responseAt='2026-12-18T14:50:00Z';
+ const f=snapshotFeed({...snap,generatedAt:at,feeds:[{...snap.feeds[0],responseAt}]},'NBA',day);
+ assert.equal(f.events[0].responseAt,responseAt);
+ assert.equal(f.events[0].generatedAt,at);
+ assert.equal(stale(f.events[0],Date.parse(at)),true);
+ assert.equal(stale({...f.events[0],state:'pre'},Date.parse(at)),false);
+ assert.equal(stale({state:'in',observedAt:at},Date.parse(at)+120000),true);
+});

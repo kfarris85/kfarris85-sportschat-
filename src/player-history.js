@@ -1,4 +1,4 @@
-import { summarizeStreak } from './streaks.js?v=0.3.0';
+import { summarizeStreak } from './streaks.js?v=0.3.1';
 // Bounded completed-game sample; callers must supply games for the selected team.
 // A missing box score is not a zero or a confirmed DNP.
 export async function collectPlayerHistory(games, {playerId, category, label, threshold, loadDetail, limit=10}) {
@@ -10,10 +10,15 @@ export async function collectPlayerHistory(games, {playerId, category, label, th
   for(const g of selected){
     let detail;
     try { detail=await loadDetail(g.league,g.id); } catch { failed++; logs.push({gameId:g.id,start:g.start,final:true,value:null,failed:true}); continue; }
-    const didNotPlay=detail.players?.some(p=>p.dnp?.includes(playerId))??false;
-    const matches=(detail?.players??[]).filter(p=>p.category===category && p.labels?.includes(label)).flatMap(p=>p.rows.filter(r=>r.id===playerId).map(r=>r.values[p.labels.indexOf(label)]));
+    const groups=Array.isArray(detail?.players)?detail.players:[];
+    const didNotPlay=groups.some(p=>p?.dnp?.includes(playerId));
+    const matches=groups.filter(p=>p?.category===category && Array.isArray(p.labels) &&
+      p.labels.filter(l=>l===label).length===1 && Array.isArray(p.rows))
+      .flatMap(p=>p.rows.filter(r=>r?.id===playerId).map(r=>
+        Array.isArray(r.values)&&r.values.length===p.labels.length?r.values[p.labels.indexOf(label)]:null));
     const raw=!didNotPlay&&matches.length===1?matches[0]:null;
-    const value=typeof raw==='string' && /^-?\d+(?:\.\d+)?$/.test(raw.trim())?Number(raw):null;
+    const value=typeof raw==='string' && /^\d+$/.test(raw.trim()) &&
+      Number.isSafeInteger(Number(raw))?Number(raw):null;
     logs.push({gameId:g.id,start:g.start,final:true,value,didNotPlay});
   }
   return {...summarizeStreak(logs,threshold),requestedGames:selected.length,failed,coverageComplete:failed===0 && logs.every(r=>Number.isFinite(r.value)),logs};

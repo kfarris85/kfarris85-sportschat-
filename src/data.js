@@ -3,9 +3,13 @@ const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export const localDay=(value=new Date())=>Number.isFinite(+new Date(value))?calendar.format(new Date(value)):null;
+export function stale(game,now=Date.now()){
+ const stamp=Date.parse(game.responseAt||game.observedAt);
+ return !Number.isFinite(stamp)||stamp>now+60000||now-stamp>=(game.state==='in'?120000:1800000);
+}
 export function reconcile(feed,prior){
  const retain=prior&&!prior.unavailable&&(feed.unavailable||
-   (feed.degraded&&Date.parse(feed.observedAt)<=Date.parse(prior.observedAt)));
+   (feed.degraded&&Date.parse(feed.responseAt||feed.observedAt)<=Date.parse(prior.responseAt||prior.observedAt)));
  const chosen=retain?prior:feed;
  const degraded=Boolean(retain||feed.degraded);
  return {...chosen,error:feed.error,degraded,events:chosen.events.map(game=>({...game,degraded}))};
@@ -31,13 +35,14 @@ export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
  const f=payload.feeds.find(f=>f.league===league&&f.ok===true);
  if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
+ if(f.responseAt!=null&&(!validTime(f.responseAt)||Date.parse(f.responseAt)>Date.parse(f.observedAt)+60000))return null;
  const seen=new Set(), events=[];
  for(const e of f.events){
   if(!e||e.league!==league||typeof e.id!=='string'||!e.id||seen.has(e.id)||!validTime(e.start)||!validTeams(e.teams)) return null;
   seen.add(e.id);
   if(localDay(e.start)!==day)continue;
   const state=stateOf(e.status);
-  events.push({...e,state,status:stateLabel(state),source:'ESPN snapshot',observedAt:f.observedAt});
+  events.push({...e,state,status:stateLabel(state),source:'ESPN snapshot',observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
  }
  // Snapshot may cover a different provider date window; never infer a confirmed empty slate from it.
  if(!events.length)return null;
