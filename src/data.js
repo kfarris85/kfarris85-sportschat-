@@ -7,6 +7,12 @@ export function stale(game,now=Date.now()){
  const stamp=Date.parse(game.responseAt||game.observedAt);
  return !Number.isFinite(stamp)||stamp>now+60000||now-stamp>=(game.state==='in'?120000:1800000);
 }
+// Evaluate on read so a suspended tab cannot keep a stale live badge
+// while a new request is pending. Never rewrite the observation time.
+export function displayGame(game,now=Date.now()){
+ return game&&game.observedAt&&!game.degraded&&stale(game,now)
+   ?{...game,degraded:true}:game;
+}
 export function reconcile(feed,prior){
  const retain=prior&&!prior.unavailable&&(feed.unavailable||
    (feed.degraded&&Date.parse(feed.responseAt||feed.observedAt)<=Date.parse(prior.responseAt||prior.observedAt)));

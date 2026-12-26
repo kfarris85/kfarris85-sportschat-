@@ -28,3 +28,7 @@ A successful snapshot with an explicit matching Eastern day and no events counts
 ### v0.3.3 team eligibility
 
 Streakboard verifies the ESPN schedule identity, regular-season marker, completed status and team participation. It matches both player and selected team when reading statistics and DNP flags. Games against a former team cannot contribute an opponent's line to the selected team's history. An absent row remains unknown and prevents a confirmed streak. Confirmed DNPs are excluded without marking the sample incomplete.
+
+### v0.3.4 resumed tabs
+
+When a suspended scoreboard resumes, it checks cached timestamps before waiting for ESPN. An expired direct score is marked stale immediately and excluded from the live count. A successful fresh response restores eligibility. Game details keep the timestamp of the last successful box score and mark overdue live statistics. Manual detail refresh requests the box score once.
