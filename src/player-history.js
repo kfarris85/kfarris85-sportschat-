@@ -1,7 +1,7 @@
-import { summarizeStreak } from './streaks.js?v=0.3.2';
+import { summarizeStreak } from './streaks.js?v=0.3.3';
 // Bounded completed-game sample; callers must supply games for the selected team.
 // A missing box score is not a zero or a confirmed DNP.
-export async function collectPlayerHistory(games, {playerId, category, label, threshold, loadDetail, limit=10}) {
+export async function collectPlayerHistory(games, {teamId, playerId, category, label, threshold, loadDetail, limit=10}) {
   if (!Array.isArray(games) || !playerId || !label || !Number.isFinite(threshold) || typeof loadDetail !== 'function' || !Number.isInteger(limit) || limit<1 || limit>20) throw new TypeError('Invalid history request');
   const seen=new Set();
   const selected=games.filter(g=>g.state==='post' && typeof g.id==='string' && g.id && Number.isFinite(Date.parse(g.start))).sort((a,b)=>Date.parse(b.start)-Date.parse(a.start)).filter(g=>{if(seen.has(g.id))return false;seen.add(g.id);return true}).slice(0,limit);
@@ -10,7 +10,9 @@ export async function collectPlayerHistory(games, {playerId, category, label, th
   for(const g of selected){
     let detail;
     try { detail=await loadDetail(g.league,g.id); } catch { failed++; logs.push({gameId:g.id,start:g.start,final:true,value:null,failed:true}); continue; }
-    const groups=Array.isArray(detail?.players)?detail.players:[];
+    // A traded player can appear on the other side of an earlier matchup.
+    const groups=(Array.isArray(detail?.players)?detail.players:[])
+      .filter(group=>teamId===undefined||group?.teamId===teamId);
     const didNotPlay=groups.some(p=>p?.dnp?.includes(playerId));
     const matches=groups.filter(p=>p?.category===category && Array.isArray(p.labels) &&
       p.labels.filter(l=>l===label).length===1 && Array.isArray(p.rows))

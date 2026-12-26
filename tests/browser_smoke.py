@@ -12,7 +12,7 @@ with sync_playwright() as p:
         errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
         provider={'fail':False,'calls':0}
         def route(r):
-            if '/schedule?' in r.request.url: return r.fulfill(json={'events':[{'id':'88','date':timestamp,'competitions':[{'status':{'type':{'completed':True}}}]}]})
+            if '/schedule?' in r.request.url: return r.fulfill(json={'team':{'id':'2'},'events':[{'id':'88','seasonType':{'type':2},'date':timestamp,'competitions':[{'competitors':[{'team':{'id':'2'}}],'status':{'type':{'state':'post','completed':True}}}]}]})
             if 'summary?' in r.request.url: return r.fulfill(json=summary)
             provider['calls']+=1
             if provider['fail']: return r.fulfill(status=503,body='offline')
@@ -39,7 +39,7 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Players',exact=True).click()
         page.click('[data-page=streaks]')
         page.click('#history form button')
-        page.get_by_text('1 hits in 1 eligible games',exact=False).wait_for()
+        page.get_by_text('1 hit in 1 eligible game',exact=False).wait_for()
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
         page.click('[data-page=players]')
         page.get_by_text('Fixture Player',exact=True).wait_for()
