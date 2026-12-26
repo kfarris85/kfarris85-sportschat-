@@ -32,3 +32,7 @@ Streakboard verifies the ESPN schedule identity, regular-season marker, complete
 ### v0.3.4 resumed tabs
 
 When a suspended scoreboard resumes, it checks cached timestamps before waiting for ESPN. An expired direct score is marked stale immediately and excluded from the live count. A successful fresh response restores eligibility. Game details keep the timestamp of the last successful box score and mark overdue live statistics. Manual detail refresh requests the box score once.
+
+### v0.3.5 Premier League player statistics
+
+EPL details and Players use ESPN match rosters when the standard box score has no player rows. Only confirmed appearances count. Goals, assists, shots, shots on target, saves, fouls committed, yellow and red cards are matched by statistic name. A dash indicates an unavailable or ambiguous count. Streakboard remains NBA-only.
