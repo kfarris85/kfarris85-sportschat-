@@ -70,3 +70,13 @@ test('team history rejects a different schedule and skips playoffs or unrelated 
  await assert.rejects(read('3'),/Schedule unavailable/);
  assert.deepEqual((await read('2')).map(g=>g.id),['88']);
 });
+import {displayGame} from '../src/data.js';
+test('suspended direct scores lose live status on read without changing provenance',()=>{
+ const original={state:'in',observedAt:at,source:'ESPN direct',degraded:false};
+ const now=Date.parse(at);
+ assert.equal(displayGame(original,now+119999),original);
+ assert.deepEqual(displayGame(original,now+120000),{...original,degraded:true});
+ assert.equal(original.degraded,false);
+ assert.equal(displayGame({...original,state:'pre'},now+120000).degraded,false);
+ assert.equal(displayGame(null),null);
+});

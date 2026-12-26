@@ -11,9 +11,15 @@ with sync_playwright() as p:
         page=b.new_page(viewport={'width':width,'height':850})
         errors=[]; page.on('pageerror',lambda e:errors.append(str(e)))
         provider={'fail':False,'calls':0}
+        held=[]
         def route(r):
             if '/schedule?' in r.request.url: return r.fulfill(json={'team':{'id':'2'},'events':[{'id':'88','seasonType':{'type':2},'date':timestamp,'competitions':[{'competitors':[{'team':{'id':'2'}}],'status':{'type':{'state':'post','completed':True}}}]}]})
-            if 'summary?' in r.request.url: return r.fulfill(json=summary)
+            if 'summary?' in r.request.url:
+                provider['details']=provider.get('details',0)+1
+                return r.fulfill(json=summary)
+            if provider.get('hold') and '/nba/' in r.request.url:
+                held.append(r)
+                return
             provider['calls']+=1
             if provider['fail']: return r.fulfill(status=503,body='offline')
             return r.fulfill(json={'events':[event] if '/nba/' in r.request.url else []})
@@ -29,6 +35,23 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#refresh') && !document.querySelector('#refresh').disabled")
         assert provider['calls']>before
         assert page.locator('.score b').all_text_contents()==['0','24']
+        # Pin the fixture date, then simulate tab sleep with a pending NBA request.
+        page.locator('#day').dispatch_event('change')
+        page.wait_for_function("!document.querySelector('#refresh').disabled")
+        provider['hold']=True
+        page.clock.fast_forward(125000)
+        page.locator('#notice:has-text("STALE")').wait_for()
+        assert page.locator('.live').count()==0
+        assert 'STALE' in page.locator('.card').inner_text()
+        page.wait_for_function("document.querySelector('#refresh').disabled")
+        for attempt in range(50):
+            if held: break
+            page.wait_for_timeout(20)
+        assert len(held)==1
+        provider['hold']=False
+        held.pop().fulfill(json={'events':[event]})
+        page.locator('.live').wait_for()
+        assert 'STALE' not in page.locator('#notice').inner_text()
         event['competitions'][0]['competitors'][1]['score']='21'
         page.get_by_role('button',name='Live',exact=True).click()
         page.get_by_role('button',name='Toggle watchlist for Fixture Away versus Fixture Home').click()
@@ -36,6 +59,11 @@ with sync_playwright() as p:
         assert page.get_by_text('Fixture Home',exact=False).count()>0
         page.get_by_role('button',name='Game details ›').click()
         page.get_by_text('Fixture Player',exact=True).wait_for()
+        initial=provider['details']
+        page.click('#detailRefresh')
+        page.locator('#detailRefresh:enabled').wait_for()
+        page.wait_for_function("!document.querySelector('#notice').innerText.includes('Refreshing')")
+        assert provider['details']==initial+1
         page.get_by_role('button',name='Players',exact=True).click()
         page.click('[data-page=streaks]')
         page.click('#history form button')
