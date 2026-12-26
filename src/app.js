@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.5';
-import {displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.5';
+import {mountHistory} from './history-view.js?v=0.3.6';
+import {displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.6';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -37,7 +37,7 @@ function status(){
  notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +(expired.length?' · STALE: '+expired.join(', '):'')+freshness+' · forecasts not validated';
 }
 function scoreboardShell(){
- app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
+ app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
  board();
 }
 function board(){

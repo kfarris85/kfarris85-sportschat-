@@ -77,6 +77,14 @@ with sync_playwright() as p:
         page.get_by_text('delayed/fallback',exact=False).wait_for()
         assert page.get_by_text('Fixture Home',exact=False).count()>0
         provider['fail']=False
+        event['status']['type']={'name':'STATUS_POSTPONED','state':'post','shortDetail':'PPD'}
+        page.click('#refresh')
+        page.click('[data-filter=interrupted]')
+        page.locator('.card:has-text("Postponed")').wait_for()
+        page.click('[data-filter=post]')
+        assert page.locator('.card').count()==0
+        event['status']['type']={'state':'in','shortDetail':'Q2'}
+        page.click('[data-filter=all]')
         page.get_by_role('button',name='Refresh',exact=True).click()
         page.get_by_role('button',name='Refresh',exact=True).wait_for()
         page.get_by_role('button',name='Toggle theme').click()
