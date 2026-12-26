@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.5';
+import {soccerPlayers} from './soccer.js?v=0.3.6';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -26,6 +26,16 @@ const numberScore=x=>x===null||x===undefined||x===''?null:typeof x==='number'||t
 const text=(v,otherwise='')=>typeof v==='string'?v:otherwise;
 const stateOf=s=>['pre','in','post'].includes(s)?s:'unknown';
 const stateLabel=s=>({pre:'Upcoming',in:'Live',post:'Final'})[s]||'Unknown';
+const interruptions=[
+ [/POSTPON|\bPPD\b/i,'Postponed'],[/CANCEL/i,'Canceled'],[/SUSPEND/i,'Suspended'],
+ [/DELAY/i,'Delayed'],[/ABANDON/i,'Abandoned'],[/INTERRUPT/i,'Interrupted']
+];
+function gameStatus(raw,name,detail){
+ const reason=interruptions.find(([pattern])=>pattern.test(text(name)+' '+text(detail)));
+ if(reason)return {state:'interrupted',status:reason[1]};
+ const state=stateOf(raw);
+ return {state,status:text(detail)||stateLabel(state)};
+}
 function validTeams(teams){return Array.isArray(teams)&&teams.length===2&&teams.filter(t=>t?.home===true).length===1&&teams.every(t=>t&&typeof t.home==='boolean'&&typeof t.id==='string'&&t.id&&typeof t.name==='string'&&t.name&&(t.score===null||(Number.isFinite(t.score)&&t.score>=0)))&&teams[0].id!==teams[1].id}
 export function normalizeDirect(payload,league,observedAt){
  if(!Array.isArray(payload?.events))throw Error('Malformed scoreboard');
@@ -34,8 +44,8 @@ export function normalizeDirect(payload,league,observedAt){
   const c=e.competitions?.[0], st=e.status?.type??c?.status?.type??{}, id=String(e.id??'');
   const teams=c?.competitors?.map(t=>({id:String(t.team?.id??''),name:text(t.team?.shortDisplayName)||text(t.team?.displayName),score:numberScore(t.score),home:t.homeAway==='home',record:text(t.records?.[0]?.summary),abbr:text(t.team?.abbreviation)}));
   if(!id||seen.has(id)||!validTime(e.date)||!validTeams(teams))throw Error('Malformed game record');
-  seen.add(id);const state=stateOf(st.state);
-  return {id,league,start:e.date,source:'ESPN direct',observedAt,state,status:text(st.shortDetail)||stateLabel(state),teams,venue:text(c.venue?.fullName),broadcast:c.broadcasts?.flatMap(b=>b.names??[]).join(', ')||''};
+  seen.add(id);
+  return {id,league,start:e.date,source:'ESPN direct',observedAt,...gameStatus(st.state,st.name,st.shortDetail),teams,venue:text(c.venue?.fullName),broadcast:c.broadcasts?.flatMap(b=>b.names??[]).join(', ')||''};
  });
 }
 export function snapshotFeed(payload,league,day){
@@ -49,8 +59,7 @@ export function snapshotFeed(payload,league,day){
   if(!e||e.league!==league||typeof e.id!=='string'||!e.id||seen.has(e.id)||!validTime(e.start)||!validTeams(e.teams)) return null;
   seen.add(e.id);
   if(localDay(e.start)!==day){if(f.day!==undefined)return null;continue;}
-  const state=stateOf(e.status);
-  events.push({...e,state,status:stateLabel(state),source:'ESPN snapshot',observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
+  events.push({...e,...gameStatus(e.status,e.statusName,e.statusDetail),source:'ESPN snapshot',observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
  }
  // Legacy snapshots with no matching games cannot establish a confirmed empty day.
  if(!events.length&&f.day!==day)return null;
@@ -97,6 +106,7 @@ export async function nbaSchedule(teamId,day,fetcher=fetch){
  return data.events.filter(e=>e?.seasonType?.type===2 &&
    e.competitions?.[0]?.status?.type?.completed===true &&
    e.competitions[0].status.type.state==='post' &&
+   !interruptions.some(([pattern])=>pattern.test(text(e.competitions[0].status.type.name)+' '+text(e.competitions[0].status.type.shortDetail))) &&
    e.competitions[0].competitors?.some(t=>String(t.team?.id)===teamId) &&
    /^\d+$/.test(e.id)&&localDay(e.date)&&localDay(e.date)<=day)
    .map(e=>({id:String(e.id),start:e.date,state:'post',league:'NBA',name:e.shortName}));

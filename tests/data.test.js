@@ -80,3 +80,21 @@ test('suspended direct scores lose live status on read without changing provenan
  assert.equal(displayGame({...original,state:'pre'},now+120000).degraded,false);
  assert.equal(displayGame(null),null);
 });
+
+test('schedule changes override generic provider states on both paths',()=>{
+ for(const [name,label] of [['STATUS_POSTPONED','Postponed'],['STATUS_CANCELLED','Canceled'],['STATUS_DELAYED','Delayed'],['STATUS_SUSPENDED','Suspended']]){
+  const [direct]=normalizeDirect({events:[{...e,status:{type:{name,state:'post'}}}]},'NBA',at);
+  const feed=snapshotFeed({...snap,feeds:[{...snap.feeds[0],events:[{...events[0],status:'unknown',statusName:name}]}]},'NBA',day);
+  for(const g of [direct,feed.events[0]]){
+   assert.equal(g.state,'interrupted');
+   assert.equal(g.status,label);
+  }
+ }
+});
+test('snapshot preserves overtime text but remains delayed, matching IDs despite abbreviation changes',()=>{
+ const game={...events[0],status:'in',statusDetail:'2OT 0:24',teams:events[0].teams.map(t=>({...t,abbr:'XYZ'}))};
+ const feed=snapshotFeed({...snap,feeds:[{...snap.feeds[0],events:[game]}]},'NBA',day);
+ assert.equal(feed.events[0].status,'2OT 0:24');
+ assert.equal(feed.degraded,true);
+ assert.deepEqual(feed.events[0].teams.map(t=>t.id),['a','b']);
+});

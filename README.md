@@ -36,3 +36,7 @@ When a suspended scoreboard resumes, it checks cached timestamps before waiting 
 ### v0.3.5 Premier League player statistics
 
 EPL details and Players use ESPN match rosters when the standard box score has no player rows. Only confirmed appearances count. Goals, assists, shots, shots on target, saves, fouls committed, yellow and red cards are matched by statistic name. A dash indicates an unavailable or ambiguous count. Streakboard remains NBA-only.
+
+### v0.3.6 schedule changes
+
+The Schedule changes filter groups postponements, cancellations, delays, suspensions and abandoned or interrupted fixtures. These states take precedence over generic pregame, in-progress and postgame flags. NBA regular-season history excludes interrupted contests. Snapshot clocks describe the last reported game state, including overtime, and remain marked delayed.
