@@ -35,18 +35,19 @@ export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
  const f=payload.feeds.find(f=>f.league===league&&f.ok===true);
  if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
+ if(f.day!==undefined&&f.day!==day)return null;
  if(f.responseAt!=null&&(!validTime(f.responseAt)||Date.parse(f.responseAt)>Date.parse(f.observedAt)+60000))return null;
  const seen=new Set(), events=[];
  for(const e of f.events){
   if(!e||e.league!==league||typeof e.id!=='string'||!e.id||seen.has(e.id)||!validTime(e.start)||!validTeams(e.teams)) return null;
   seen.add(e.id);
-  if(localDay(e.start)!==day)continue;
+  if(localDay(e.start)!==day){if(f.day!==undefined)return null;continue;}
   const state=stateOf(e.status);
   events.push({...e,state,status:stateLabel(state),source:'ESPN snapshot',observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
  }
- // Snapshot may cover a different provider date window; never infer a confirmed empty slate from it.
- if(!events.length)return null;
- return {league,events,observedAt:f.observedAt,source:'ESPN snapshot',degraded:true};
+ // Legacy snapshots with no matching games cannot establish a confirmed empty day.
+ if(!events.length&&f.day!==day)return null;
+ return {league,events,responseAt:f.responseAt??null,observedAt:f.observedAt,source:'ESPN snapshot',degraded:true};
 }
 async function json(url,fetcher,ms=10000){const r=await fetcher(url,{cache:'no-store',signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
 export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.resolve(null)}={}){

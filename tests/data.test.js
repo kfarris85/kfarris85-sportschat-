@@ -45,3 +45,18 @@ test('response time survives reassembly and governs stale status',()=>{
  assert.equal(stale({...f.events[0],state:'pre'},Date.parse(at)),false);
  assert.equal(stale({state:'in',observedAt:at},Date.parse(at)+120000),true);
 });
+test('only a dated, matching snapshot can establish an empty slate',()=>{
+ const empty={...snap.feeds[0],day,events:[]};
+ assert.deepEqual(snapshotFeed({...snap,feeds:[empty]},'NBA',day).events,[]);
+ for(const date of [undefined,'1999-12-31']){
+   assert.equal(snapshotFeed({...snap,feeds:[{...empty,day:date}]},'NBA',day),null);
+ }
+ const other={...snap.feeds[0],day:'1999-12-31'};
+ assert.equal(snapshotFeed({...snap,feeds:[other]},'NBA',day),null);
+ assert.equal(snapshotFeed({...snap,feeds:[other]},'NBA',other.day),null);
+});
+test('fresh assembly cannot overwrite a newer score with an older HTTP response',()=>{
+ const fallback=snapshotFeed({...snap,feeds:[{...snap.feeds[0],day,responseAt:'2026-12-18T14:52Z'}]},'NBA',day);
+ const prior={observedAt:'2026-12-18T14:56Z',events,source:'ESPN direct'};
+ assert.equal(reconcile(fallback,prior).source,prior.source);
+});

@@ -1,5 +1,5 @@
-import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.1';
-import {collectPlayerHistory} from './player-history.js?v=0.3.1';
+import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.2';
+import {collectPlayerHistory} from './player-history.js?v=0.3.2';
 
 export function mountHistory(root,game,detail,esc){
  root.innerHTML='<h1>Streakboard</h1><p>NBA · Last 10 completed regular-season team games in the selected season through the selected date (ET).</p><button data-page="games">Choose an NBA game</button><section id="history"></section>';

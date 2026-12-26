@@ -20,3 +20,7 @@ For Streakboard, choose NBA, select a historical date, open Game details, then o
 The scoreboard uses US Eastern dates. A delayed active game is marked stale at two minutes, other delayed results at thirty minutes. Snapshot cards show HTTP Date when available, retrieval and assembly separately. Direct ESPN responses do not expose Date through CORS here, so direct timestamps describe retrieval only. The clock is the provider's game clock. A failed box score refresh retains its previous timestamp. Unknown player results suppress the streak count while confirmed DNPs remain excluded.
 
 Rollback rehearsal on a disposable worktree: check out the release merge, run git revert --no-commit on that squash commit, compare the index tree with its parent, then run npm test and the browser smoke suite against a local server. For a live rollback use a new reviewed revert PR and verify Pages and the footer after CI. Never force-push main.
+
+### v0.3.2 dated fallback
+
+A successful snapshot with an explicit matching Eastern day and no events counts as available and delayed. Undated empty feeds remain unavailable. Mixed or mismatched dated results are rejected. HTTP response time takes precedence over the assembly and retrieval clocks when comparing fallback against a cached score.
