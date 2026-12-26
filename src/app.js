@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.1';
-import {stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.1';
+import {mountHistory} from './history-view.js?v=0.3.2';
+import {stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.2';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -29,7 +29,7 @@ function status(){
  if(mode==='demo'){notice.classList.remove('warning');notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
  const failed=feeds.filter(f=>f.unavailable).map(f=>f.league);
  const delayed=feeds.filter(f=>f.degraded).map(f=>f.league);
- const expired=feeds.filter(f=>f.events.some(g=>g.degraded&&stale(g))).map(f=>f.league);
+ const expired=feeds.filter(f=>f.degraded&&(stale(f)||f.events.some(g=>stale(g)))).map(f=>f.league);
  notice.classList.toggle('warning',Boolean(expired.length||failed.length));
  const stamps=feeds.filter(f=>!f.unavailable&&Number.isFinite(Date.parse(f.observedAt))).map(f=>Date.parse(f.observedAt));
  const freshness=stamps.length?' · oldest feed retrieved '+time(new Date(Math.min(...stamps)).toISOString())+' ('+age(new Date(Math.min(...stamps)).toISOString())+' min ago)':'';
@@ -44,7 +44,7 @@ function board(){
  const rows=allRows(), visible=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(key(g)):filter===g.state&&!(filter==='in'&&g.degraded)));
  $('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in'&&!g.degraded).length],['Upcoming',rows.filter(g=>g.state==='pre').length],['Final',rows.filter(g=>g.state==='post').length]].map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join('');
  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
- $('board').innerHTML=visible.map(card).join('')||'<div class="empty">'+(busy?'Loading scores…':feeds.some(f=>f.unavailable||f.degraded)&&mode==='live'?'No matching games in available feeds. Some data may be incomplete.':'No games match these filters.')+'</div>';
+ $('board').innerHTML=visible.map(card).join('')||'<div class="empty">'+(busy?'Loading scores…':mode==='live'&&feeds.length&&feeds.every(f=>!f.unavailable&&!f.events.length)&&feeds.some(f=>f.degraded)?'No games reported for this date in the last available feeds.':feeds.some(f=>f.unavailable||f.degraded)&&mode==='live'?'No matching games in available feeds. Some data may be incomplete.':'No games match these filters.')+'</div>';
  $('refresh').disabled=busy||mode==='demo';
 }
 async function refresh(reset=false){
