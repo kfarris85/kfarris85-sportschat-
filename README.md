@@ -24,3 +24,7 @@ Rollback rehearsal on a disposable worktree: check out the release merge, run gi
 ### v0.3.2 dated fallback
 
 A successful snapshot with an explicit matching Eastern day and no events counts as available and delayed. Undated empty feeds remain unavailable. Mixed or mismatched dated results are rejected. HTTP response time takes precedence over the assembly and retrieval clocks when comparing fallback against a cached score.
+
+### v0.3.3 team eligibility
+
+Streakboard verifies the ESPN schedule identity, regular-season marker, completed status and team participation. It matches both player and selected team when reading statistics and DNP flags. Games against a former team cannot contribute an opponent's line to the selected team's history. An absent row remains unknown and prevents a confirmed streak. Confirmed DNPs are excluded without marking the sample incomplete.

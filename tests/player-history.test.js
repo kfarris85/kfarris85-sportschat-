@@ -22,3 +22,15 @@ test('misaligned columns, duplicate labels, negatives and invalid counts are unk
   assert.equal(r.logs[0].value,null);
  }
 });
+test('opposing team stats and DNP markers never count for the selected team',async()=>{
+ const group=(teamId,rows,dnp=[])=>({teamId,rows,dnp,labels:['PTS'],category:'stats'});
+ const player={id:'p',values:['18']};
+ const request=players=>collectPlayerHistory(games,{teamId:'2',playerId:'p',label:'PTS',category:'stats',
+   threshold:10,limit:1,loadDetail:async()=>({players})});
+ const opponent=await request([group('1',[player]),group('2',[])]);
+ assert.equal(opponent.eligibleGames,0);
+ assert.equal(opponent.logs[0].value,null);
+ const home=await request([group('1',[],['p']),group('2',[player])]);
+ assert.equal(home.hits,1);
+ assert.equal(home.logs[0].didNotPlay,false);
+});

@@ -85,8 +85,11 @@ export async function nbaSchedule(teamId,day,fetcher=fetch){
  const season=Number(day.slice(0,4))+Number(Number(day.slice(5,7))>=7);
  const url=provider+'basketball/nba/teams/'+teamId+'/schedule?season='+season+'&seasontype=2';
  const data=await json(url,fetcher);
- if(!Array.isArray(data.events))throw Error('Schedule unavailable');
- return data.events.filter(e=>e.competitions?.[0]?.status?.type?.completed===true &&
+ if(!Array.isArray(data?.events)||String(data.team?.id)!==teamId)throw Error('Schedule unavailable');
+ return data.events.filter(e=>e?.seasonType?.type===2 &&
+   e.competitions?.[0]?.status?.type?.completed===true &&
+   e.competitions[0].status.type.state==='post' &&
+   e.competitions[0].competitors?.some(t=>String(t.team?.id)===teamId) &&
    /^\d+$/.test(e.id)&&localDay(e.date)&&localDay(e.date)<=day)
    .map(e=>({id:String(e.id),start:e.date,state:'post',league:'NBA',name:e.shortName}));
 }

@@ -27,10 +27,10 @@ test('older fallback cannot roll scores back or relabel them fresh',()=>{
  assert.equal(reconcile(prior,retained).degraded,false);
 });
 test('schedule uses season ending year and excludes later or incomplete games',async()=>{
- const game={id:'1',date:at,competitions:[{status:{type:{completed:true}}}]};
+ const game={id:'1',date:at,seasonType:{type:2},competitions:[{competitors:[{team:{id:'2'}}],status:{type:{completed:true,state:'post'}}}]};
  const games=await nbaSchedule('2',day,async url=>{
   assert.match(url,/season=2027&seasontype=2/);
-  return response({events:[game,{...game,id:'2',date:'2026-12-22T12:00Z'},{...game,id:'3',competitions:[]}]});
+  return response({team:{id:"2"},events:[game,{...game,id:'2',date:'2026-12-22T12:00Z'},{...game,id:'3',competitions:[]}]});
  });
  assert.deepEqual(games.map(g=>g.id),['1']);
 });
@@ -59,4 +59,14 @@ test('fresh assembly cannot overwrite a newer score with an older HTTP response'
  const fallback=snapshotFeed({...snap,feeds:[{...snap.feeds[0],day,responseAt:'2026-12-18T14:52Z'}]},'NBA',day);
  const prior={observedAt:'2026-12-18T14:56Z',events,source:'ESPN direct'};
  assert.equal(reconcile(fallback,prior).source,prior.source);
+});
+test('team history rejects a different schedule and skips playoffs or unrelated games',async()=>{
+ const competition={status:{type:{state:'post',completed:true}},competitors:[{team:{id:'2'}}]};
+ const game={id:'88',date:at,seasonType:{type:2},competitions:[competition]};
+ const read=id=>nbaSchedule('2',day,async()=>response({team:{id},events:[
+   game,{...game,id:'89',seasonType:{type:3}},
+   {...game,id:'90',competitions:[{...competition,competitors:[{team:{id:'3'}}]}]}
+ ]}));
+ await assert.rejects(read('3'),/Schedule unavailable/);
+ assert.deepEqual((await read('2')).map(g=>g.id),['88']);
 });
