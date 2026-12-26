@@ -1,3 +1,4 @@
+import {soccerPlayers} from './soccer.js?v=0.3.5';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -74,15 +75,16 @@ export async function loadSlate(keys,day,fetcher=fetch){
  const result=await Promise.allSettled(keys.map(league=>loadLeague(league,day,{fetcher,snapshot})));
  return result.map((r,i)=>r.status==='fulfilled'?r.value:{league:keys[i],events:[],error:String(r.reason?.message??r.reason),unavailable:true});
 }
-export function normalizeDetail(d){
+export function normalizeDetail(d,league){
  if(!d||typeof d!=='object'||(!d.header&&!d.boxscore&&!d.gameInfo))throw Error('Malformed game details');
  const stats=(d.boxscore?.teams??[]).map(t=>({name:text(t.team?.displayName,'Team'),rows:(t.statistics??[]).filter(s=>s.displayValue!=null).map(s=>({label:text(s.label)||text(s.name),value:String(s.displayValue)}))}));
  const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>({teamId:String(t.team?.id??""),dnp:(group.athletes??[]).filter(a=>a.didNotPlay).map(a=>String(a.athlete?.id)),team:text(t.team?.displayName,'Team'),category:text(group.name),labels:group.labels??[],rows:(group.athletes??[]).filter(a=>!a.didNotPlay&&Array.isArray(a.stats)&&a.stats.length).map(a=>({id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),values:a.stats.map(String)}))})));
+ if(league==='EPL'&&!players.some(group=>group.rows.length))players.push(...soccerPlayers(d.rosters));
  return {venue:text(d.gameInfo?.venue?.fullName),stats,players,observedAt:new Date().toISOString()};
 }
 export async function loadDetail(league,id,fetcher=fetch){
  if(!Object.hasOwn(leagues,league)||!/^\d+$/.test(id))throw Error('Invalid event');
- return normalizeDetail(await json(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher));
+ return normalizeDetail(await json(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher),league);
 }
 export const demo=[{id:'demo1',league:'NBA',name:'Los Angeles vs Denver',status:'Q3 · 7:42',state:'in',teams:[{name:'Los Angeles',score:78},{name:'Denver',score:82,home:true}]},{id:'demo2',league:'NFL',name:'Kansas City vs Buffalo',status:'Q2 · 6:10',state:'in',teams:[{name:'Kansas City',score:10},{name:'Buffalo',score:14,home:true}]},{id:'demo3',league:'NHL',name:'New York vs Boston',status:'Final',state:'post',teams:[{name:'New York',score:2},{name:'Boston',score:3,home:true}]}].map(g=>({...g,source:'Demo',observedAt:null}));
 

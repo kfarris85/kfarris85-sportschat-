@@ -106,5 +106,21 @@ with sync_playwright() as p:
         assert 'HTTP Date' in page.locator('.card').first.inner_text()
         page.click('[data-filter=in]')
         assert page.locator('.card').count()==0
+        # EPL uses roster statistics. A listed substitute is not necessarily a participant.
+        roster=[{'athlete':{'id':str(i),'displayName':name},'stats':[
+            {'name':'appearances','value':played},{'name':'totalGoals','value':0},
+            {'name':'saves','value':3}]} for i,(name,played) in enumerate([('Fixture Keeper',1),('Unused Reserve',0)])]
+        def soccer_route(r):
+            if 'summary?' in r.request.url:
+                return r.fulfill(json={'boxscore':{},'rosters':[{'team':{'id':'2','displayName':'Fixture FC'},'roster':roster}]})
+            return r.fulfill(json={'events':[event]})
+        page.route('https://site.api.espn.com/**/soccer/eng.1/**',soccer_route)
+        page.select_option('#league','EPL')
+        page.click('[data-game="EPL:123"]')
+        page.get_by_text('Fixture Keeper',exact=True).wait_for()
+        assert page.get_by_text('Unused Reserve').count()==0
+        assert page.locator('tbody tr').first.locator('td').all_text_contents()==['Fixture Keeper','0','—','—','—','3','—','—','—']
+        assert page.evaluate('document.body.scrollWidth<=innerWidth')
+        assert not errors,errors
         page.close()
     b.close()
