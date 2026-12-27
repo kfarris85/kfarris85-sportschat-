@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
 version = json.loads((Path(__file__).parents[1] / "package.json").read_text())["version"]
@@ -9,8 +10,15 @@ url = os.getenv("SPORTSCHAT_URL", "http://127.0.0.1:8765")
 league = os.getenv("LIVE_LEAGUE", "NHL").upper()
 
 
+paths = {
+    "EPL": "eng.1", "MLS": "usa.1", "NCAAF": "college-football",
+    "NCAAB": "mens-college-basketball",
+}
+
+
 def scoreboard(response):
-    return f"/{league.lower()}/scoreboard?" in response.url
+    code = paths.get(league, league.lower())
+    return urlsplit(response.url).path.endswith(f"/{code}/scoreboard")
 
 
 def verify(page, response):
@@ -54,10 +62,15 @@ with sync_playwright() as playwright:
         with page.expect_response(scoreboard) as first:
             page.select_option("#league", league)
         before = verify(page, first.value)
-        with page.expect_response(scoreboard, timeout=60000) as following:
-            pass
-        after = verify(page, following.value)
-        assert any(before[k] != after[k] for k in before.keys() & after.keys()), "No game advanced"
+        # Soccer clocks may advance only once per minute. Check every sample.
+        for _ in range(3):
+            with page.expect_response(scoreboard, timeout=60000) as following:
+                pass
+            after = verify(page, following.value)
+            if any(before[k] != after[k] for k in before.keys() & after.keys()):
+                break
+        else:
+            raise AssertionError("No game advanced across three refreshes")
         assert not errors, errors
         page.close()
     browser.close()

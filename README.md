@@ -51,7 +51,7 @@ LIVE_LEAGUE=NHL python3 tests/live_release.py
 SPORTSCHAT_URL=https://kfarris85.github.io/kfarris85-sportschat-/ LIVE_LEAGUE=NHL python3 tests/live_release.py
 ```
 
-Run the public command after Pages succeeds. Set CHROMIUM to a system browser path if needed. Keep Python assertions enabled. The opt-in check needs a moving game clock or score in NHL, NBA or NFL. It compares cards to the actual ESPN responses at 390 and 1280 px across an automatic refresh. A quiet interval, missing games or provider outage leaves live verification incomplete. Record the HTTP Date separately from game time. Neither establishes when a play occurred. Fixture CI runs independently of live availability.
+Run the public command after Pages succeeds. Set CHROMIUM to a system browser path if needed. Keep Python assertions enabled. The opt-in check needs a moving game clock or score in any supported league (NFL, NCAAF, NBA, NCAAB, MLB, NHL, EPL or MLS). It compares cards to the actual ESPN responses at 390 and 1280 px across up to three automatic refreshes to allow for minute-resolution clocks. A quiet interval, missing games or provider outage leaves live verification incomplete. Record the HTTP Date separately from game time. Neither establishes when a play occurred. Fixture CI runs independently of live availability.
 
 For a single squash release, rehearse in a separate detached worktree at the release SHA. Run `git revert --no-commit HEAD`, `git diff --cached --exit-code HEAD^` and `git diff --exit-code`, then repeat the local tests against that tree. For an actual rollback use a reviewed revert PR from current main, preserve later work and verify the restored version after Pages completes.
 
