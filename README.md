@@ -40,3 +40,17 @@ EPL details and Players use ESPN match rosters when the standard box score has n
 ### v0.3.6 schedule changes
 
 The Schedule changes filter groups postponements, cancellations, delays, suspensions and abandoned or interrupted fixtures. These states take precedence over generic pregame, in-progress and postgame flags. NBA regular-season history excludes interrupted contests. Snapshot clocks describe the last reported game state, including overtime, and remain marked delayed.
+
+### Staging and live release checks
+
+Use a clean worktree at the candidate SHA with Node, Python Playwright and Chromium installed. Run `npm test` and serve the tree with `python3 -m http.server 8765 --bind 127.0.0.1`. In another terminal in the same tree run
+
+```sh
+python3 tests/browser_smoke.py
+LIVE_LEAGUE=NHL python3 tests/live_release.py
+SPORTSCHAT_URL=https://kfarris85.github.io/kfarris85-sportschat-/ LIVE_LEAGUE=NHL python3 tests/live_release.py
+```
+
+Run the public command after Pages succeeds. Set CHROMIUM to a system browser path if needed. Keep Python assertions enabled. The opt-in check needs a moving game clock or score in NHL, NBA or NFL. It compares cards to the actual ESPN responses at 390 and 1280 px across an automatic refresh. A quiet interval, missing games or provider outage leaves live verification incomplete. Record the HTTP Date separately from game time. Neither establishes when a play occurred. Fixture CI runs independently of live availability.
+
+For a single squash release, rehearse in a separate detached worktree at the release SHA. Run `git revert --no-commit HEAD`, `git diff --cached --exit-code HEAD^` and `git diff --exit-code`, then repeat the local tests against that tree. For an actual rollback use a reviewed revert PR from current main, preserve later work and verify the restored version after Pages completes.
