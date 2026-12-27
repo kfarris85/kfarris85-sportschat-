@@ -54,3 +54,8 @@ SPORTSCHAT_URL=https://kfarris85.github.io/kfarris85-sportschat-/ LIVE_LEAGUE=NH
 Run the public command after Pages succeeds. Set CHROMIUM to a system browser path if needed. Keep Python assertions enabled. The opt-in check needs a moving game clock or score in NHL, NBA or NFL. It compares cards to the actual ESPN responses at 390 and 1280 px across an automatic refresh. A quiet interval, missing games or provider outage leaves live verification incomplete. Record the HTTP Date separately from game time. Neither establishes when a play occurred. Fixture CI runs independently of live availability.
 
 For a single squash release, rehearse in a separate detached worktree at the release SHA. Run `git revert --no-commit HEAD`, `git diff --cached --exit-code HEAD^` and `git diff --exit-code`, then repeat the local tests against that tree. For an actual rollback use a reviewed revert PR from current main, preserve later work and verify the restored version after Pages completes.
+
+### v0.3.7 direct score freshness
+
+Direct scoreboards preserve HTTP Date when the browser exposes it. When hidden, the app can verify only retrieval time. A game in progress loses its live badge at two minutes. A response older than 30 minutes or more than a minute ahead triggers fallback. An older response cannot replace a newer score beyond one second of HTTP timestamp precision. HTTP Date describes a response, not the last play.
+MLS uses the same confirmed match appearance rules as EPL. Empty team tables are omitted when only player data is available.

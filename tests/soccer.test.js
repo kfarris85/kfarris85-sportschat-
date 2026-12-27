@@ -10,6 +10,7 @@ test('EPL match stats align by key and preserve zero and missing values',()=>{
  const d=match(player(1,1,stat('saves',3),stat('totalGoals',0)),
    player(2,'1',stat('totalShots',2),stat('shotsOnTarget',1)));
  const [g]=normalizeDetail(d,'EPL').players;
+ assert.deepEqual(normalizeDetail(d,'MLS').players,[g]);
  assert.deepEqual(g.rows[0].values,['0','—','—','—','3','—','—','—']);
  assert.deepEqual(g.rows[1].values.slice(2,5),['2','1','—']);
  assert.equal(normalizeDetail(d,'NBA').players.length,0);
