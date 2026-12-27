@@ -116,3 +116,6 @@ test('invalid clock skew or expired HTTP Date triggers fallback, hidden Date sta
  const [direct]=await loadSlate(['NBA'],day,async()=>response(payload));
  assert.equal(direct.responseAt,null);
 });
+test('empty team tables do not mask unavailable statistics',()=>{
+ assert.deepEqual(normalizeDetail({boxscore:{teams:[{statistics:[]}] }},'MLB').stats,[]);
+});

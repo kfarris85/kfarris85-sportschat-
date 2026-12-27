@@ -58,3 +58,4 @@ For a single squash release, rehearse in a separate detached worktree at the rel
 ### v0.3.7 direct score freshness
 
 Direct scoreboards preserve HTTP Date when the browser exposes it. When hidden, the app can verify only retrieval time. A game in progress loses its live badge at two minutes. A response older than 30 minutes or more than a minute ahead triggers fallback. An older response cannot replace a newer score beyond one second of HTTP timestamp precision. HTTP Date describes a response, not the last play.
+MLS uses the same confirmed match appearance rules as EPL. Empty team tables are omitted when only player data is available.

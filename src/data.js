@@ -96,8 +96,8 @@ export function normalizeDetail(d,league){
  if(!d||typeof d!=='object'||(!d.header&&!d.boxscore&&!d.gameInfo))throw Error('Malformed game details');
  const stats=(d.boxscore?.teams??[]).map(t=>({name:text(t.team?.displayName,'Team'),rows:(t.statistics??[]).filter(s=>s.displayValue!=null).map(s=>({label:text(s.label)||text(s.name),value:String(s.displayValue)}))}));
  const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>({teamId:String(t.team?.id??""),dnp:(group.athletes??[]).filter(a=>a.didNotPlay).map(a=>String(a.athlete?.id)),team:text(t.team?.displayName,'Team'),category:text(group.name),labels:group.labels??[],rows:(group.athletes??[]).filter(a=>!a.didNotPlay&&Array.isArray(a.stats)&&a.stats.length).map(a=>({id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),values:a.stats.map(String)}))})));
- if(league==='EPL'&&!players.some(group=>group.rows.length))players.push(...soccerPlayers(d.rosters));
- return {venue:text(d.gameInfo?.venue?.fullName),stats,players,observedAt:new Date().toISOString()};
+ if((league==='EPL'||league==='MLS')&&!players.some(group=>group.rows.length))players.push(...soccerPlayers(d.rosters));
+ return {venue:text(d.gameInfo?.venue?.fullName),stats:stats.filter(t=>t.rows.length),players,observedAt:new Date().toISOString()};
 }
 export async function loadDetail(league,id,fetcher=fetch){
  if(!Object.hasOwn(leagues,league)||!/^\d+$/.test(id))throw Error('Invalid event');
