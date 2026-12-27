@@ -59,3 +59,9 @@ For a single squash release, rehearse in a separate detached worktree at the rel
 
 Direct scoreboards preserve HTTP Date when the browser exposes it. When hidden, the app can verify only retrieval time. A game in progress loses its live badge at two minutes. A response older than 30 minutes or more than a minute ahead triggers fallback. An older response cannot replace a newer score beyond one second of HTTP timestamp precision. HTTP Date describes a response, not the last play.
 MLS uses the same confirmed match appearance rules as EPL. Empty team tables are omitted when only player data is available.
+
+### Real NBA eligibility check
+
+Run `python3 tests/history_release.py` with the same browser and URL settings as the live check. It uses historical ESPN data and does not require an active game. The ten Orlando team games through April 10, 2026 include zero-point appearances, explicit DNPs and missing players. At one or more points, Noah Penda recorded one hit in seven eligible games and Colin Castleton one in three. Six missing entries for Castleton leave his streak unknown. The test checks individual dates and values in Eastern time while Chromium runs in Tokyo time.
+
+This check is opt-in because the source can be unavailable or revised. If results change, review the original ESPN summaries before changing expectations. In newest-first order the event IDs are 401811032, 401811014, 401810999, 401810993, 401810982, 401810962, 401810954, 401810941, 401810920 and 401810904.
