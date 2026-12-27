@@ -1,11 +1,11 @@
-import {soccerPlayers} from './soccer.js?v=0.3.6';
+import {soccerPlayers} from './soccer.js?v=0.3.7';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export const localDay=(value=new Date())=>Number.isFinite(+new Date(value))?calendar.format(new Date(value)):null;
 export function stale(game,now=Date.now()){
- const stamp=Date.parse(game.responseAt||game.observedAt);
+ const stamp=Math.min(Date.parse(game.observedAt),Date.parse(game.responseAt||game.observedAt));
  return !Number.isFinite(stamp)||stamp>now+60000||now-stamp>=(game.state==='in'?120000:1800000);
 }
 // Evaluate on read so a suspended tab cannot keep a stale live badge
@@ -15,7 +15,8 @@ export function displayGame(game,now=Date.now()){
    ?{...game,degraded:true}:game;
 }
 export function reconcile(feed,prior){
- const retain=prior&&!prior.unavailable&&(feed.unavailable||
+ const older=feed.responseAt&&Date.parse(feed.responseAt)+1000<Date.parse(prior?.responseAt||prior?.observedAt);
+ const retain=prior&&!prior.unavailable&&(feed.unavailable||older||
    (feed.degraded&&Date.parse(feed.responseAt||feed.observedAt)<=Date.parse(prior.responseAt||prior.observedAt)));
  const chosen=retain?prior:feed;
  const degraded=Boolean(retain||feed.degraded);
@@ -65,13 +66,20 @@ export function snapshotFeed(payload,league,day){
  if(!events.length&&f.day!==day)return null;
  return {league,events,responseAt:f.responseAt??null,observedAt:f.observedAt,source:'ESPN snapshot',degraded:true};
 }
-async function json(url,fetcher,ms=10000){const r=await fetcher(url,{cache:'no-store',signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+async function request(url,fetcher,ms=10000){const r=await fetcher(url,{cache:'no-store',signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error('HTTP '+r.status);return r}
+async function json(...args){return (await request(...args)).json()}
 export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.resolve(null)}={}){
  if(!Object.hasOwn(leagues,league)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Invalid league or date');
  try{
   const url=provider+leagues[league]+'/scoreboard?dates='+day.replaceAll('-','')+(league==='NCAAF'?'&groups=80&limit=400':league==='NCAAB'?'&groups=50&limit=400':'');
-  const payload=await json(url,fetcher);const observedAt=new Date().toISOString();
-  return {league,events:normalizeDirect(payload,league,observedAt).filter(g=>localDay(g.start)===day),source:'ESPN direct',observedAt,degraded:false};
+  const response=await request(url,fetcher);
+  const payload=await response.json();
+  const observedAt=new Date().toISOString();
+  // Cross-origin servers may not expose Date. Never manufacture an origin time.
+  const stamp=Date.parse(response.headers?.get?.('date'));
+  if(stamp>Date.now()+60000||stamp<Date.now()-1800000)throw Error('Outdated or future scoreboard');
+  const responseAt=Number.isFinite(stamp)?new Date(stamp).toISOString():null;
+  return {league,events:normalizeDirect(payload,league,observedAt).filter(g=>localDay(g.start)===day).map(g=>({...g,responseAt})),responseAt,source:'ESPN direct',observedAt,degraded:false};
  }catch(error){
   const fallback=snapshotFeed(await snapshot().catch(()=>null),league,day);
   if(fallback)return {...fallback,error:String(error.message)};

@@ -98,3 +98,21 @@ test('snapshot preserves overtime text but remains delayed, matching IDs despite
  assert.equal(feed.degraded,true);
  assert.deepEqual(feed.events[0].teams.map(t=>t.id),['a','b']);
 });
+test('cached direct game loses live status and cannot replace newer scores',async()=>{
+ const date=new Date(Date.now()-150000).toUTCString();
+ const [feed]=await loadSlate(['NBA'],day,async()=>({...response(payload),headers:new Headers({date})}));
+ assert.equal(feed.responseAt,new Date(date).toISOString());
+ assert.equal(displayGame(feed.events[0]).degraded,true);
+ const prior={...feed,responseAt:feed.observedAt,events:[]};
+ assert.deepEqual(reconcile(feed,prior).events,[]);
+});
+test('invalid clock skew or expired HTTP Date triggers fallback, hidden Date stays unknown',async()=>{
+ for(const delta of [120000,-1900000]){
+  const date=new Date(Date.now()+delta).toUTCString();
+  const [feed]=await loadSlate(['NBA'],day,async url=>url.includes('scoreboard')?
+   {...response(payload),headers:new Headers({date})}:response(snap));
+  assert.equal(feed.source,'ESPN snapshot');
+ }
+ const [direct]=await loadSlate(['NBA'],day,async()=>response(payload));
+ assert.equal(direct.responseAt,null);
+});
