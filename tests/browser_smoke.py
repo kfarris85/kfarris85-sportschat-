@@ -119,6 +119,8 @@ with sync_playwright() as p:
         snapshot={'schemaVersion':1,'generatedAt':timestamp,'feeds':[{'league':'NBA','ok':True,'observedAt':original,'responseAt':original,'events':[{
             'id':'123','league':'NBA','start':timestamp,'status':'in','teams':[
               {'id':'1','name':'Away','score':1,'home':False},{'id':'2','name':'Home','score':0,'home':True}]}]}]}
+        delayed=snapshot['feeds'][0]['events'][0]
+        snapshot['feeds'][0]['events'].append({**delayed,'id':'124','status':'pre'})
         page.route('https://raw.githubusercontent.com/**',lambda r:r.fulfill(json=snapshot))
         page.reload()
         page.locator('#notice:has-text("STALE")').wait_for()
@@ -126,6 +128,14 @@ with sync_playwright() as p:
         assert 'HTTP Date' in page.locator('.card').first.inner_text()
         page.click('[data-filter=in]')
         assert page.locator('.card').count()==0
+        page.click('[data-filter=pre]')
+        assert page.locator('.card').count()==0
+        assert page.locator('#metrics .metric').filter(has_text='Upcoming').locator('b').inner_text()=='0'
+        page.click('[data-filter=unconfirmed]')
+        assert page.locator('.card').count()==2
+        assert 'START UNCONFIRMED' in page.locator('#board').inner_text().upper()
+        assert page.evaluate('document.body.scrollWidth<=innerWidth')
+        page.click('[data-filter=all]')
         # EPL uses roster statistics. A listed substitute is not necessarily a participant.
         roster=[{'athlete':{'id':str(i),'displayName':name},'stats':[
             {'name':'appearances','value':played},{'name':'totalGoals','value':0},

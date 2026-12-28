@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.8';
+import {soccerPlayers} from './soccer.js?v=0.3.9';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -13,6 +13,13 @@ export function stale(game,now=Date.now()){
 export function displayGame(game,now=Date.now()){
  return game&&game.observedAt&&!game.degraded&&stale(game,now)
    ?{...game,degraded:true}:game;
+}
+// Keep the provider state intact for refresh and detail logic. A missed
+// scheduled start is not evidence that play began or ended.
+export function displayState(game,now=Date.now()){
+ if(game.degraded&&(game.state==='in'||(game.state==='pre'&&Date.parse(game.start)<=now)))
+   return 'unconfirmed';
+ return game.state;
 }
 export function reconcile(feed,prior){
  const older=feed.responseAt&&Date.parse(feed.responseAt)+1000<Date.parse(prior?.responseAt||prior?.observedAt);
