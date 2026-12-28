@@ -31,11 +31,13 @@ with sync_playwright() as p:
         page.goto(url)
         page.get_by_text('Fixture Away',exact=False).first.wait_for()
         assert page.locator('body').evaluate('(e)=>e.scrollWidth<=window.innerWidth')
+        page.locator('[data-game="NBA:123"]').focus()
         before=provider['calls']
         event['competitions'][0]['competitors'][1]['score']='24'
         page.clock.fast_forward(46000)
         page.wait_for_function("document.querySelector('#refresh') && !document.querySelector('#refresh').disabled")
         assert provider['calls']>before
+        assert page.locator('[data-game="NBA:123"]:focus').count()==1, 'refresh lost game focus'
         assert page.locator('.score b').all_text_contents()==['0','24']
         # Pin the fixture date, then simulate tab sleep with a pending NBA request.
         page.locator('#day').dispatch_event('change')
@@ -51,14 +53,22 @@ with sync_playwright() as p:
             page.wait_for_timeout(20)
         assert len(held)==1
         provider['hold']=False
+        page.locator('#league').focus()
         held.pop().fulfill(json={'events':[event]})
         page.locator('.live').wait_for()
+        assert page.locator('#league:focus').count()==1
         assert 'STALE' not in page.locator('#notice').inner_text()
         event['competitions'][0]['competitors'][1]['score']='21'
         page.get_by_role('button',name='Live',exact=True).click()
         page.get_by_role('button',name='Toggle watchlist for Fixture Away versus Fixture Home').click()
         page.get_by_role('button',name='Watchlist',exact=True).click()
         assert page.get_by_text('Fixture Home',exact=False).count()>0
+        page.locator('[data-watch="NBA:123"]').press('Enter')
+        assert page.locator('[data-filter=watch]:focus').count()==1
+        page.click('[data-filter=all]')
+        page.locator('[data-watch="NBA:123"]').press('Enter')
+        assert page.locator('[data-watch="NBA:123"]:focus').count()==1
+        page.click('[data-filter=watch]')
         provider["browser_time"]=datetime.datetime.fromtimestamp(page.evaluate("Date.now()")/1000,datetime.timezone.utc)
         provider['age']=4
         page.get_by_role('button',name='Game details ›').click()
