@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.7';
-import {displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.7';
+import {mountHistory} from './history-view.js?v=0.3.8';
+import {acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.8';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -68,8 +68,9 @@ function statTables(d){return d.stats.map(t=>'<div class="card"><h3>'+esc(t.name
 function playerTables(d){return d.players.filter(g=>g.rows.length).map(g=>'<section class="card"><h3>'+esc(g.team)+' · '+esc(g.category||'Box score')+'</h3><div class="table-wrap"><table><thead><tr><th>Player</th>'+g.labels.map(l=>'<th>'+esc(l)+'</th>').join('')+'</tr></thead><tbody>'+g.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+r.values.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')}
 function boxStamp(g){
  const late=detailError||(g.state==='in'&&stale({...detail,state:'in'}));
- return '<small class="'+(late?'warn':'muted')+'">Box score retrieved '+esc(time(detail.observedAt))+
-   (late?' · Previous statistics, '+age(detail.observedAt)+' min old':'')+'</small>';
+ return '<small id="boxStamp" class="'+(late?'warn':'muted')+'">Box score retrieved '+esc(time(detail.observedAt))+
+   (detail.responseAt?' · HTTP Date '+esc(time(detail.responseAt)):'')+
+   (late?' · Previous statistics, '+age(new Date(detailTime(detail)).toISOString())+' min old':'')+'</small>';
 }
 function showDetail(){
  if(page!=='arena')return;
@@ -81,7 +82,7 @@ function showDetail(){
 async function fetchDetail(){
  const g=selected;if(!g||mode==='demo'||detailBusy)return;
  const token=++detailSeq;detailBusy=true;detailError='';showDetail();
- try{const d=await loadDetail(g.league,g.id);if(token!==detailSeq)return;detail=d}
+ try{const d=await loadDetail(g.league,g.id);if(token!==detailSeq)return;detail=acceptDetail(d,detail)}
  catch{if(token!==detailSeq)return;detailError=detail?'Refresh failed. Showing the previous box score.':'Game details unavailable. Retry shortly.'}
  finally{if(token===detailSeq){detailBusy=false;showDetail();if(['players','streaks'].includes(page))render()}}
 }
@@ -122,7 +123,11 @@ document.addEventListener('click',e=>{
  if(b.id==='grade'){const pairs=$('pairs').value.split(',').map(s=>s.trim().match(/^(\d*\.?\d+)\s*:\s*([01])$/));if(pairs.some(p=>!p||Number(p[1])>1)){$('gradeout').textContent='Invalid input';return}const rows=pairs.map(p=>({p:Number(p[1]),y:Number(p[2])}));$('gradeout').textContent='n='+rows.length+' · Brier '+brier(rows).toFixed(4)+' · Log loss '+logloss(rows).toFixed(4)}
 });
 window.addEventListener('hashchange',render);
-const auto=()=>{if(!document.hidden&&mode==='live'&&['home','games','arena'].includes(page)){
+const auto=()=>{
+ if(!document.hidden&&page==='players'&&detail&&$('boxStamp')){
+   $('boxStamp').outerHTML=boxStamp(selected);
+ }
+ if(!document.hidden&&mode==='live'&&['home','games','arena'].includes(page)){
  if(followToday&&$('day')&&day!==localDay()){
    day=localDay();$('day').value=day;refresh(true);
  }else refresh();

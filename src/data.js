@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.7';
+import {soccerPlayers} from './soccer.js?v=0.3.8';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -101,7 +101,23 @@ export function normalizeDetail(d,league){
 }
 export async function loadDetail(league,id,fetcher=fetch){
  if(!Object.hasOwn(leagues,league)||!/^\d+$/.test(id))throw Error('Invalid event');
- return normalizeDetail(await json(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher),league);
+ const response=await request(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher);
+ const detail=normalizeDetail(await response.json(),league);
+ const stamp=Date.parse(response.headers?.get?.('date'));
+ if(stamp>Date.now()+60000)throw Error('Future box score timestamp');
+ return {...detail,responseAt:Number.isFinite(stamp)?new Date(stamp).toISOString():null};
+}
+
+export function detailTime(detail){
+ const observed=Date.parse(detail.observedAt);
+ return Math.min(observed,Date.parse(detail.responseAt||detail.observedAt));
+}
+
+export function acceptDetail(next,previous){
+ // HTTP dates are precise to seconds. A repeated cached response keeps its origin.
+ if(previous&&next.responseAt&&detailTime(next)+1000<detailTime(previous))
+   throw Error('Older box score');
+ return next;
 }
 export const demo=[{id:'demo1',league:'NBA',name:'Los Angeles vs Denver',status:'Q3 · 7:42',state:'in',teams:[{name:'Los Angeles',score:78},{name:'Denver',score:82,home:true}]},{id:'demo2',league:'NFL',name:'Kansas City vs Buffalo',status:'Q2 · 6:10',state:'in',teams:[{name:'Kansas City',score:10},{name:'Buffalo',score:14,home:true}]},{id:'demo3',league:'NHL',name:'New York vs Boston',status:'Final',state:'post',teams:[{name:'New York',score:2},{name:'Boston',score:3,home:true}]}].map(g=>({...g,source:'Demo',observedAt:null}));
 

@@ -65,3 +65,7 @@ MLS uses the same confirmed match appearance rules as EPL. Empty team tables are
 Run `python3 tests/history_release.py` with the same browser and URL settings as the live check. It uses historical ESPN data and does not require an active game. The ten Orlando team games through April 10, 2026 include zero-point appearances, explicit DNPs and missing players. At one or more points, Noah Penda recorded one hit in seven eligible games and Colin Castleton one in three. Six missing entries for Castleton leave his streak unknown. The test checks individual dates and values in Eastern time while Chromium runs in Tokyo time.
 
 This check is opt-in because the source can be unavailable or revised. If results change, review the original ESPN summaries before changing expectations. In newest-first order the event IDs are 401811032, 401811014, 401810999, 401810993, 401810982, 401810962, 401810954, 401810941, 401810920 and 401810904.
+
+### v0.3.8 box score freshness
+
+Game details and Players show the HTTP Date when the summary response exposes it. During an active game, the older of the retrieval and response timestamps determines whether statistics are at least two minutes old. A failed or older refresh keeps the last available statistics with a warning. Without an exposed Date, only retrieval age is known. This check adds no requests and does not establish the time of a play.
