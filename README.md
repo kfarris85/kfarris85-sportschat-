@@ -77,3 +77,7 @@ The Unconfirmed filter shows delayed in-progress games and delayed pregame repor
 ### v0.3.10 keyboard navigation
 
 Score refreshes preserve keyboard focus on the same game and action. When a focused card leaves the current view, focus returns to the selected filter. Moving to a toolbar control while scores load keeps focus there.
+
+### v0.3.11 Eastern date validation
+
+A direct response containing only games outside the requested Eastern date now triggers fallback. A matching snapshot or prior report remains labeled delayed. With neither available, the feed is unavailable. Mixed responses keep matching games and a genuinely empty list still counts as an empty schedule.

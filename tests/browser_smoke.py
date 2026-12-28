@@ -39,6 +39,15 @@ with sync_playwright() as p:
         assert provider['calls']>before
         assert page.locator('[data-game="NBA:123"]:focus').count()==1, 'refresh lost game focus'
         assert page.locator('.score b').all_text_contents()==['0','24']
+        # A wrong-day response must not clear the selected slate or count as live.
+        event['date']=(datetime.datetime.fromisoformat(timestamp)+datetime.timedelta(days=2)).isoformat()
+        page.click('#refresh')
+        page.locator('#notice:has-text("delayed/fallback")').wait_for()
+        assert page.locator('.score b').all_text_contents()==['0','24']
+        assert page.locator('.live').count()==0
+        event['date']=timestamp
+        page.click('#refresh')
+        page.locator('.live').wait_for()
         # Pin the fixture date, then simulate tab sleep with a pending NBA request.
         page.locator('#day').dispatch_event('change')
         page.wait_for_function("!document.querySelector('#refresh').disabled")

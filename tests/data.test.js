@@ -150,3 +150,30 @@ test('unconfirmed games do not imply live play or a final result',()=>{
  assert.equal(game.state,'pre');
  assert.equal(displayState(displayGame({...game,degraded:false},now+1800000),now+1800000),'unconfirmed');
 });
+
+test('wrong-day direct scores cannot erase games or claim an empty day',async()=>{
+ const other={...e,id:'456',date:'2026-12-19T05:00:00Z'};
+ const read=async fallback=>(await loadSlate(['NBA'],day,async url=>
+  url.includes('scoreboard')?response({events:[other]}):fallback))[0];
+ const covered=await read(response(snap));
+ assert.equal(covered.degraded,true);
+ assert.equal(covered.events[0].observedAt,at);
+ const missing=await read({ok:false,status:503});
+ assert.equal(missing.unavailable,true);
+ const retained=reconcile(missing,{league:'NBA',observedAt:at,events});
+ assert.equal(retained.events[0].id,e.id);
+ assert.equal(retained.events[0].degraded,true);
+});
+
+test('mixed dates keep only games on the selected Eastern day across DST',async()=>{
+ for(const [selected,inside,outside] of [
+  ['2026-03-08','2026-03-09T03:59:59Z','2026-03-09T04:00:00Z'],
+  ['2026-11-01','2026-11-02T04:59:59Z','2026-11-02T05:00:00Z']
+ ]){
+  const [feed]=await loadSlate(['NBA'],selected,async()=>response({events:[
+   {...e,date:inside},{...e,id:'456',date:outside}
+  ]}));
+  assert.deepEqual(feed.events.map(g=>g.id),[e.id]);
+  assert.equal(feed.degraded,false);
+ }
+});
