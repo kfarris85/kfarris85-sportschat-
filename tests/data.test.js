@@ -137,3 +137,16 @@ test('box scores preserve exposed HTTP dates and reject regressions',async()=>{
  assert.equal(acceptDetail(hidden,cached),hidden);
  await assert.rejects(read(now+120000),/Future/);
 });
+
+import {displayState} from '../src/data.js';
+test('unconfirmed games do not imply live play or a final result',()=>{
+ const game={state:'pre',start:at,observedAt:at,degraded:true};
+ const now=Date.parse(at);
+ assert.equal(displayState(game,now-1),'pre');
+ assert.equal(displayState(game,now),'unconfirmed');
+ assert.equal(displayState({...game,degraded:false},now),'pre');
+ assert.equal(displayState({...game,state:'in'},now),'unconfirmed');
+ for(const state of ['post','interrupted'])assert.equal(displayState({...game,state},now),state);
+ assert.equal(game.state,'pre');
+ assert.equal(displayState(displayGame({...game,degraded:false},now+1800000),now+1800000),'unconfirmed');
+});

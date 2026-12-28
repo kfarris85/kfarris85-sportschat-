@@ -69,3 +69,7 @@ This check is opt-in because the source can be unavailable or revised. If result
 ### v0.3.8 box score freshness
 
 Game details and Players show the HTTP Date when the summary response exposes it. During an active game, the older of the retrieval and response timestamps determines whether statistics are at least two minutes old. A failed or older refresh keeps the last available statistics with a warning. Without an exposed Date, only retrieval age is known. This check adds no requests and does not establish the time of a play.
+
+### v0.3.9 unconfirmed game status
+
+The Unconfirmed filter shows delayed in-progress games and delayed pregame reports once their scheduled start arrives. These games remain in All games and on saved watchlists. They do not count as Live or Upcoming. A fresh report restores the provider status. Confirmed finals and schedule changes retain their own filters. This display rule does not change stored observations or infer a result.

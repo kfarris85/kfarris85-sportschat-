@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.8';
-import {acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.8';
+import {mountHistory} from './history-view.js?v=0.3.9';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.9';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -24,7 +24,13 @@ function provenance(g){
    (g.generatedAt?' · assembled '+esc(time(g.generatedAt)):'')+
    (g.degraded?' · '+(stale(g)?'STALE':'delayed')+' '+age(original)+' min':'');
 }
-function card(g){return '<article class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button class="watch" data-watch="'+esc(key(g))+'" aria-label="Toggle watchlist for '+esc(g.teams.map(t=>t.name).join(' versus '))+'" aria-pressed="'+watch.has(key(g))+'">'+(watch.has(key(g))?'★':'☆')+'</button></div>'+score(g)+'<small>'+esc(g.start?time(g.start):'Illustrative game')+'</small><p class="'+(g.degraded?'warn':'muted')+'"><small>'+esc(g.source)+' · '+(mode==='demo'?'sample data':provenance(g))+'</small></p><div class="actions"><button data-game="'+esc(key(g))+'">Game details ›</button></div></article>'}
+function statusText(g){
+ if(displayState(g)==='unconfirmed'){
+   return g.state==='pre'?'Start unconfirmed':'Status unconfirmed · Last reported · '+g.status;
+ }
+ return g.degraded?'Last reported · '+g.status:g.status;
+}
+function card(g){return '<article class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(statusText(g))+'</span><button class="watch" data-watch="'+esc(key(g))+'" aria-label="Toggle watchlist for '+esc(g.teams.map(t=>t.name).join(' versus '))+'" aria-pressed="'+watch.has(key(g))+'">'+(watch.has(key(g))?'★':'☆')+'</button></div>'+score(g)+'<small>'+esc(g.start?time(g.start):'Illustrative game')+'</small><p class="'+(g.degraded?'warn':'muted')+'"><small>'+esc(g.source)+' · '+(mode==='demo'?'sample data':provenance(g))+'</small></p><div class="actions"><button data-game="'+esc(key(g))+'">Game details ›</button></div></article>'}
 function nav(){ $('nav').innerHTML=Object.entries(pages).map(([k,v])=>'<button class="'+(k===page?'active':'')+'" data-page="'+k+'" '+(k===page?'aria-current="page"':'')+'>'+v+'</button>').join('') }
 function status(){
  if(mode==='demo'){notice.classList.remove('warning');notice.textContent='DEMO MODE — illustrative scores, not live data.';return}
@@ -37,13 +43,13 @@ function status(){
  notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?'ESPN · '+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +(expired.length?' · STALE: '+expired.join(', '):'')+freshness+' · forecasts not validated';
 }
 function scoreboardShell(){
- app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
+ app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['unconfirmed','Unconfirmed'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
  board();
 }
 function board(){
  status();if(!$('board'))return;
- const rows=allRows(), visible=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(key(g)):filter===g.state&&!(filter==='in'&&g.degraded)));
- $('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in'&&!g.degraded).length],['Upcoming',rows.filter(g=>g.state==='pre').length],['Final',rows.filter(g=>g.state==='post').length]].map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join('');
+ const rows=allRows(), visible=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(key(g)):filter===displayState(g)));
+ $('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in'&&!g.degraded).length],['Upcoming',rows.filter(g=>displayState(g)==='pre').length],['Final',rows.filter(g=>g.state==='post').length]].map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join('');
  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
  $('board').innerHTML=visible.map(card).join('')||'<div class="empty">'+(busy?'Loading scores…':mode==='live'&&feeds.length&&feeds.every(f=>!f.unavailable&&!f.events.length)&&feeds.some(f=>f.degraded)?'No games reported for this date in the last available feeds.':feeds.some(f=>f.unavailable||f.degraded)&&mode==='live'?'No matching games in available feeds. Some data may be incomplete.':'No games match these filters.')+'</div>';
  $('refresh').disabled=busy||mode==='demo';
@@ -77,7 +83,7 @@ function showDetail(){
  const g=detailGame();
  app.innerHTML='<div class="row"><h1>Game details</h1><button data-page="games">← Games</button></div>';
  if(!g){app.innerHTML+='<p>Choose a game from the scoreboard.</p><button data-page="games">Browse games</button>';return}
- app.innerHTML+='<div class="details"><section class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(g.degraded?'Last reported · '+g.status:g.status)+'</span><button id="detailRefresh" '+(detailBusy||mode==='demo'?'disabled':'')+'>Refresh details</button></div>'+score(g)+'<p class="muted">'+esc(g.venue||detail?.venue||'Venue unavailable')+' · '+esc(time(g.start))+'</p><p class="muted">'+esc(g.source)+' · '+provenance(g)+'</p><p>'+esc(g.broadcast||'')+'</p></section>'+ (mode==='demo'?'<p>Demo game — no actual box score.</p>':detailBusy?'<p>Loading game statistics…</p>':'')+(detailError?'<p class="warn">'+esc(detailError)+'</p>':'')+(detail?boxStamp(g)+'<h2>Team statistics</h2>'+(statTables(detail)||'<p>No team statistics available yet.</p>')+'<h2>Player box score</h2>'+(g.league==='NBA'?'<button data-page="streaks">Open Streakboard</button>':'')+''+(playerTables(detail)||'<p>No player statistics available yet.</p>'):'')+'</div>';
+ app.innerHTML+='<div class="details"><section class="card"><div class="row"><span class="pill '+(g.state==='in'&&!g.degraded?'live':'')+'">'+esc(g.league)+' · '+esc(statusText(g))+'</span><button id="detailRefresh" '+(detailBusy||mode==='demo'?'disabled':'')+'>Refresh details</button></div>'+score(g)+'<p class="muted">'+esc(g.venue||detail?.venue||'Venue unavailable')+' · '+esc(time(g.start))+'</p><p class="muted">'+esc(g.source)+' · '+provenance(g)+'</p><p>'+esc(g.broadcast||'')+'</p></section>'+ (mode==='demo'?'<p>Demo game — no actual box score.</p>':detailBusy?'<p>Loading game statistics…</p>':'')+(detailError?'<p class="warn">'+esc(detailError)+'</p>':'')+(detail?boxStamp(g)+'<h2>Team statistics</h2>'+(statTables(detail)||'<p>No team statistics available yet.</p>')+'<h2>Player box score</h2>'+(g.league==='NBA'?'<button data-page="streaks">Open Streakboard</button>':'')+''+(playerTables(detail)||'<p>No player statistics available yet.</p>'):'')+'</div>';
 }
 async function fetchDetail(){
  const g=selected;if(!g||mode==='demo'||detailBusy)return;
