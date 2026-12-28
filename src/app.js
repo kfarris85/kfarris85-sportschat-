@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.11';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.11';
+import {mountHistory} from './history-view.js?v=0.3.12';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.12';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -83,9 +83,11 @@ async function refresh(reset=false,updateBox=true){
 function statTables(d){return d.stats.map(t=>'<div class="card"><h3>'+esc(t.name)+'</h3><div class="table-wrap"><table><tbody>'+t.rows.map(r=>'<tr><td>'+esc(r.label)+'</td><td>'+esc(r.value)+'</td></tr>').join('')+'</tbody></table></div></div>').join('')}
 function playerTables(d){return d.players.filter(g=>g.rows.length).map(g=>'<section class="card"><h3>'+esc(g.team)+' · '+esc(g.category||'Box score')+'</h3><div class="table-wrap"><table><thead><tr><th>Player</th>'+g.labels.map(l=>'<th>'+esc(l)+'</th>').join('')+'</tr></thead><tbody>'+g.rows.map(r=>'<tr><td>'+esc(r.name)+'</td>'+r.values.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div></section>').join('')}
 function boxStamp(g){
+ const pending=g.state==='post'&&detail.incomplete;
  const late=detailError||(g.state==='in'&&stale({...detail,state:'in'}));
- return '<small id="boxStamp" class="'+(late?'warn':'muted')+'">Box score retrieved '+esc(time(detail.observedAt))+
+ return '<small id="boxStamp" class="'+(pending||late?'warn':'muted')+'">Box score retrieved '+esc(time(detail.observedAt))+
    (detail.responseAt?' · HTTP Date '+esc(time(detail.responseAt)):'')+
+   (pending?' · Box score not yet final':'')+
    (late?' · Previous statistics, '+age(new Date(detailTime(detail)).toISOString())+' min old':'')+'</small>';
 }
 function showDetail(){

@@ -1,5 +1,5 @@
-import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.11';
-import {collectPlayerHistory} from './player-history.js?v=0.3.11';
+import {nbaSchedule,loadDetail,localDay} from './data.js?v=0.3.12';
+import {collectPlayerHistory} from './player-history.js?v=0.3.12';
 
 export function mountHistory(root,game,detail,esc){
  root.innerHTML='<h1>Streakboard</h1><p>NBA · Last 10 completed regular-season team games in the selected season through the selected date (ET).</p><button data-page="games">Choose an NBA game</button><section id="history"></section>';
@@ -39,11 +39,11 @@ export function mountHistory(root,game,detail,esc){
      const streak=unknown?'Streak unavailable (missing results)':'Streak '+current;
      output.innerHTML='<h2>'+esc(player.name)+' · '+label+' ≥ '+threshold+'</h2>'+
        '<p>'+(n?hits+(hits===1?' hit in ':' hits in ')+n+(n===1?' eligible game · ':' eligible games · ')+streak:'No eligible games')+
-       ' · '+requestedGames+(requestedGames===1?' team game · ':' team games · ')+dnp+' DNP · '+unknown+' unknown · '+failed+' failed requests</p>'+
+       ' · '+requestedGames+(requestedGames===1?' team game · ':' team games · ')+dnp+' DNP · '+unknown+' unknown · '+failed+(failed===1?' failed request':' failed requests')+'</p>'+
        (unknown?'<p class="warn">Incomplete sample · See exclusions below.</p>':'')+
        '<div class="table-wrap"><table><thead><tr><th>Date (ET)</th><th>Matchup</th><th>'+label+'</th><th>Result</th></tr></thead><tbody>'+
        logs.map(row=>'<tr><td>'+localDay(row.start)+'</td><td>'+esc(games.find(g=>g.id===row.gameId)?.name||row.gameId)+
-         '</td><td>'+(row.value??'—')+'</td><td>'+(row.failed?'Unavailable':row.didNotPlay?'DNP':row.value===null?'Missing':row.value>=threshold?'Hit':'Miss')+'</td></tr>').join('')+
+         '</td><td>'+(row.value??'—')+'</td><td>'+(row.failed?'Unavailable':!row.final?'Not final':row.didNotPlay?'DNP':row.value===null?'Missing':row.value>=threshold?'Hit':'Miss')+'</td></tr>').join('')+
        '</tbody></table></div>';
    }catch{output.textContent='History unavailable. Please retry.'}
    finally{for(const control of form.elements)control.disabled=false}
