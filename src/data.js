@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.10';
+import {soccerPlayers} from './soccer.js?v=0.3.11';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -86,7 +86,10 @@ export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.
   const stamp=Date.parse(response.headers?.get?.('date'));
   if(stamp>Date.now()+60000||stamp<Date.now()-1800000)throw Error('Outdated or future scoreboard');
   const responseAt=Number.isFinite(stamp)?new Date(stamp).toISOString():null;
-  return {league,events:normalizeDirect(payload,league,observedAt).filter(g=>localDay(g.start)===day).map(g=>({...g,responseAt})),responseAt,source:'ESPN direct',observedAt,degraded:false};
+  const games=normalizeDirect(payload,league,observedAt);
+  const events=games.filter(g=>localDay(g.start)===day).map(g=>({...g,responseAt}));
+  if(games.length&&!events.length)throw Error('No games match requested Eastern date');
+  return {league,events,responseAt,source:'ESPN direct',observedAt,degraded:false};
  }catch(error){
   const fallback=snapshotFeed(await snapshot().catch(()=>null),league,day);
   if(fallback)return {...fallback,error:String(error.message)};
