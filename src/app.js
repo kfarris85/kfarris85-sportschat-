@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.9';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.9';
+import {mountHistory} from './history-view.js?v=0.3.10';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.10';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -48,10 +48,20 @@ function scoreboardShell(){
 }
 function board(){
  status();if(!$('board'))return;
+ // Replacing the cards detaches the focused button. Remember its game ID
+ // on each render, so a pending response never steals focus from the toolbar.
+ const grid=$('board'), active=document.activeElement;
+ const control=grid.contains(active)&&active.matches('[data-watch],[data-game]')
+   ?(active.hasAttribute('data-watch')?'watch':'game'):null;
  const rows=allRows(), visible=rows.filter(g=>filter==='all'||(filter==='watch'?watch.has(key(g)):filter===displayState(g)));
  $('metrics').innerHTML=[['Games',rows.length],['Live',rows.filter(g=>g.state==='in'&&!g.degraded).length],['Upcoming',rows.filter(g=>displayState(g)==='pre').length],['Final',rows.filter(g=>g.state==='post').length]].map(([k,v])=>'<div class="metric"><span>'+k+'</span><b>'+v+'</b></div>').join('');
  document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));
  $('board').innerHTML=visible.map(card).join('')||'<div class="empty">'+(busy?'Loading scores…':mode==='live'&&feeds.length&&feeds.every(f=>!f.unavailable&&!f.events.length)&&feeds.some(f=>f.degraded)?'No games reported for this date in the last available feeds.':feeds.some(f=>f.unavailable||f.degraded)&&mode==='live'?'No matching games in available feeds. Some data may be incomplete.':'No games match these filters.')+'</div>';
+ if(control){
+   const target=grid.querySelector('[data-'+control+'="'+CSS.escape(active.dataset[control])+'"]');
+   if(target)target.focus({preventScroll:true});
+   else document.querySelector('[data-filter][aria-pressed="true"]')?.focus();
+ }
  $('refresh').disabled=busy||mode==='demo';
 }
 async function refresh(reset=false,updateBox=true){
@@ -117,7 +127,7 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.page){location.hash=b.dataset.page;return}
  if(b.dataset.filter){filter=b.dataset.filter;board();return}
- if(b.dataset.watch){const w=b.dataset.watch;watch.has(w)?watch.delete(w):watch.add(w);save('sc_watch',[...watch]);board();document.querySelector('[data-watch="'+CSS.escape(w)+'"]')?.focus({preventScroll:true});return}
+ if(b.dataset.watch){const w=b.dataset.watch;watch.has(w)?watch.delete(w):watch.add(w);save('sc_watch',[...watch]);board();return}
  if(b.dataset.game){selected=allRows().find(g=>key(g)===b.dataset.game);detail=null;detailError='';detailSeq++;detailBusy=false;location.hash='arena';page='arena';nav();showDetail();fetchDetail();return}
  if(b.id==='theme'){document.body.classList.toggle('light');save('sc_theme',document.body.classList.contains('light')?'light':'dark')}
  if(b.id==='mode')changeMode();

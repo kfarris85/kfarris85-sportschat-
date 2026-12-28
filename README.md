@@ -73,3 +73,7 @@ Game details and Players show the HTTP Date when the summary response exposes it
 ### v0.3.9 unconfirmed game status
 
 The Unconfirmed filter shows delayed in-progress games and delayed pregame reports once their scheduled start arrives. These games remain in All games and on saved watchlists. They do not count as Live or Upcoming. A fresh report restores the provider status. Confirmed finals and schedule changes retain their own filters. This display rule does not change stored observations or infer a result.
+
+### v0.3.10 keyboard navigation
+
+Score refreshes preserve keyboard focus on the same game and action. When a focused card leaves the current view, focus returns to the selected filter. Moving to a toolbar control while scores load keeps focus there.
