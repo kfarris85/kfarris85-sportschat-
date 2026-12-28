@@ -119,3 +119,21 @@ test('invalid clock skew or expired HTTP Date triggers fallback, hidden Date sta
 test('empty team tables do not mask unavailable statistics',()=>{
  assert.deepEqual(normalizeDetail({boxscore:{teams:[{statistics:[]}] }},'MLB').stats,[]);
 });
+
+import {loadDetail,acceptDetail,detailTime} from '../src/data.js';
+test('box scores preserve exposed HTTP dates and reject regressions',async()=>{
+ const now=Date.now();
+ const read=ms=>loadDetail('NBA','123',async()=>({
+  ...response({boxscore:{}}),headers:new Headers(ms==null?{}:{date:new Date(ms).toUTCString()})
+ }));
+ const cached=await read(now-240000);
+ assert.equal(detailTime(cached),Math.floor((now-240000)/1000)*1000);
+ assert.equal(stale({...cached,state:'in'}),true);
+ const hidden=await read(null);
+ assert.equal(hidden.responseAt,null);
+ assert.equal(detailTime(hidden),Date.parse(hidden.observedAt));
+ assert.throws(()=>acceptDetail(cached,hidden),/Older/);
+ assert.equal(acceptDetail(cached,cached),cached);
+ assert.equal(acceptDetail(hidden,cached),hidden);
+ await assert.rejects(read(now+120000),/Future/);
+});

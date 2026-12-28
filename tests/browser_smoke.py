@@ -16,7 +16,9 @@ with sync_playwright() as p:
             if '/schedule?' in r.request.url: return r.fulfill(json={'team':{'id':'2'},'events':[{'id':'88','seasonType':{'type':2},'date':timestamp,'competitions':[{'competitors':[{'team':{'id':'2'}}],'status':{'type':{'state':'post','completed':True}}}]}]})
             if 'summary?' in r.request.url:
                 provider['details']=provider.get('details',0)+1
-                return r.fulfill(json=summary)
+                origin=provider["browser_time"]-datetime.timedelta(minutes=provider.get('age',0))
+                return r.fulfill(json=summary,headers={'Date':origin.strftime('%a, %d %b %Y %H:%M:%S GMT'),
+                    'Access-Control-Expose-Headers':'Date','Access-Control-Allow-Origin':'*'})
             if provider.get('hold') and '/nba/' in r.request.url:
                 held.append(r)
                 return
@@ -57,13 +59,23 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Toggle watchlist for Fixture Away versus Fixture Home').click()
         page.get_by_role('button',name='Watchlist',exact=True).click()
         assert page.get_by_text('Fixture Home',exact=False).count()>0
+        provider["browser_time"]=datetime.datetime.fromtimestamp(page.evaluate("Date.now()")/1000,datetime.timezone.utc)
+        provider['age']=4
         page.get_by_role('button',name='Game details ›').click()
         page.get_by_text('Fixture Player',exact=True).wait_for()
+        stamp=page.locator('#boxStamp')
+        assert 'HTTP Date' in stamp.inner_text() and 'Previous statistics, 4 min old' in stamp.inner_text()
+        provider['age']=8
+        page.click('#detailRefresh')
+        page.get_by_text('Refresh failed. Showing the previous box score.').wait_for()
+        assert '4 min old' in stamp.inner_text()
+        provider['age']=0
         initial=provider['details']
         page.click('#detailRefresh')
         page.locator('#detailRefresh:enabled').wait_for()
         page.wait_for_function("!document.querySelector('#notice').innerText.includes('Refreshing')")
         assert provider['details']==initial+1
+        assert 'Previous statistics' not in stamp.inner_text()
         page.get_by_role('button',name='Players',exact=True).click()
         page.click('[data-page=streaks]')
         page.click('#history form button')
