@@ -81,3 +81,7 @@ Score refreshes preserve keyboard focus on the same game and action. When a focu
 ### v0.3.11 Eastern date validation
 
 A direct response containing only games outside the requested Eastern date now triggers fallback. A matching snapshot or prior report remains labeled delayed. With neither available, the feed is unavailable. Mixed responses keep matching games and a genuinely empty list still counts as an empty schedule.
+
+### v0.3.12 NBA history integrity
+
+A summary with a conflicting event ID is rejected. If the schedule marks a game complete but its summary explicitly reports an unfinished or interrupted game, Streakboard marks it “Not final” and withholds the streak. An absent status leaves the existing completed regular-season schedule checks in effect.

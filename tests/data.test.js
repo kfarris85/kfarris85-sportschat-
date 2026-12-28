@@ -177,3 +177,17 @@ test('mixed dates keep only games on the selected Eastern day across DST',async(
   assert.equal(feed.degraded,false);
  }
 });
+
+test('summary event identity must match the game requested when supplied',async()=>{
+ const read=id=>loadDetail('NBA','123',async()=>response({header:{id},boxscore:{}}));
+ await assert.rejects(read('456'),/different game/);
+ await read(123);
+ await read('123');
+});
+
+test('summary status distinguishes interrupted, unfinished and final reports',async()=>{
+ const read=type=>loadDetail('NBA','123',async()=>response({header:{id:'123',competitions:[{status:{type}}]}}));
+ for(const type of [{state:'in'},{state:'pre'},{completed:false},{state:'post',name:'STATUS_POSTPONED'}])
+  assert.equal((await read(type)).incomplete,true);
+ assert.equal((await read({state:'post',completed:true})).incomplete,false);
+});

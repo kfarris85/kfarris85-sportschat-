@@ -34,3 +34,13 @@ test('opposing team stats and DNP markers never count for the selected team',asy
  assert.equal(home.hits,1);
  assert.equal(home.logs[0].didNotPlay,false);
 });
+
+test('a non-final box score cannot supply a hit for a completed schedule entry',async()=>{
+ const result=await collectPlayerHistory(games,{playerId:'p',label:'PTS',category:'stats',
+  threshold:10,limit:1,loadDetail:async()=>({incomplete:true,players:[
+   {category:'stats',labels:['PTS'],rows:[{id:'p',values:['18']}]}]})});
+ assert.equal(result.eligibleGames,0);
+ assert.equal(result.logs[0].value,null);
+ assert.equal(result.coverageComplete,false);
+ assert.equal(result.failed,0);
+});

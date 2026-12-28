@@ -17,7 +17,9 @@ with sync_playwright() as p:
             if 'summary?' in r.request.url:
                 provider['details']=provider.get('details',0)+1
                 origin=provider["browser_time"]-datetime.timedelta(minutes=provider.get('age',0))
-                return r.fulfill(json=summary,headers={'Date':origin.strftime('%a, %d %b %Y %H:%M:%S GMT'),
+                header={'id':provider.get('summary_id',r.request.url.split('event=')[-1]),
+                        'competitions':[{'status':{'type':provider.get('status',{})}}]}
+                return r.fulfill(json={**summary,'header':header},headers={'Date':origin.strftime('%a, %d %b %Y %H:%M:%S GMT'),
                     'Access-Control-Expose-Headers':'Date','Access-Control-Allow-Origin':'*'})
             if provider.get('hold') and '/nba/' in r.request.url:
                 held.append(r)
@@ -97,6 +99,17 @@ with sync_playwright() as p:
         assert 'Previous statistics' not in stamp.inner_text()
         page.get_by_role('button',name='Players',exact=True).click()
         page.click('[data-page=streaks]')
+        provider['summary_id']='999'
+        page.click('#history form button')
+        page.get_by_text('1 failed request',exact=False).wait_for()
+        assert 'No eligible games' in page.locator('#history').inner_text()
+        del provider['summary_id']
+        provider['status']={'state':'in','completed':False}
+        page.click('#history form button')
+        page.get_by_text('1 unknown · 0 failed requests',exact=False).wait_for()
+        assert 'No eligible games' in page.locator('#history').inner_text()
+        assert 'Not final' in page.locator('#history').inner_text()
+        provider['status']={'state':'post','completed':True}
         page.click('#history form button')
         page.get_by_text('1 hit in 1 eligible game',exact=False).wait_for()
         assert page.evaluate('document.body.scrollWidth<=innerWidth')

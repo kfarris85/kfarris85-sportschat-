@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.11';
+import {soccerPlayers} from './soccer.js?v=0.3.12';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -112,10 +112,17 @@ export function normalizeDetail(d,league){
 export async function loadDetail(league,id,fetcher=fetch){
  if(!Object.hasOwn(leagues,league)||!/^\d+$/.test(id))throw Error('Invalid event');
  const response=await request(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher);
- const detail=normalizeDetail(await response.json(),league);
+ const payload=await response.json();
+ const header=payload?.header;
+ if(header?.id!=null&&String(header.id)!==String(id))throw Error('Summary belongs to a different game');
+ const detail=normalizeDetail(payload,league);
+ // The schedule can be final before the summary cache catches up.
+ const status=header?.competitions?.[0]?.status?.type;
+ const incomplete=status?.completed===false||status?.state==='pre'||status?.state==='in'||
+   gameStatus(status?.state,status?.name,status?.shortDetail).state==='interrupted';
  const stamp=Date.parse(response.headers?.get?.('date'));
  if(stamp>Date.now()+60000)throw Error('Future box score timestamp');
- return {...detail,responseAt:Number.isFinite(stamp)?new Date(stamp).toISOString():null};
+ return {...detail,incomplete,responseAt:Number.isFinite(stamp)?new Date(stamp).toISOString():null};
 }
 
 export function detailTime(detail){

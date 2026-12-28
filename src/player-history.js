@@ -1,4 +1,4 @@
-import { summarizeStreak } from './streaks.js?v=0.3.11';
+import { summarizeStreak } from './streaks.js?v=0.3.12';
 // Bounded completed-game sample; callers must supply games for the selected team.
 // A missing box score is not a zero or a confirmed DNP.
 export async function collectPlayerHistory(games, {teamId, playerId, category, label, threshold, loadDetail, limit=10}) {
@@ -10,6 +10,10 @@ export async function collectPlayerHistory(games, {teamId, playerId, category, l
   for(const g of selected){
     let detail;
     try { detail=await loadDetail(g.league,g.id); } catch { failed++; logs.push({gameId:g.id,start:g.start,final:true,value:null,failed:true}); continue; }
+    if(detail?.incomplete){
+      logs.push({gameId:g.id,start:g.start,final:false,value:null});
+      continue;
+    }
     // A traded player can appear on the other side of an earlier matchup.
     const groups=(Array.isArray(detail?.players)?detail.players:[])
       .filter(group=>teamId===undefined||group?.teamId===teamId);
