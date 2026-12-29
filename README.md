@@ -85,3 +85,7 @@ A direct response containing only games outside the requested Eastern date now t
 ### v0.3.12 NBA history integrity
 
 A summary with a conflicting event ID is rejected. If the schedule marks a game complete but its summary explicitly reports an unfinished or interrupted game, Streakboard marks it “Not final” and withholds the streak. An absent status leaves the existing completed regular-season schedule checks in effect.
+
+### v0.3.13 NBA snapshot compatibility
+
+The snapshot reader accepts dated BALLDONTLIE NBA feeds with matching source labels and separate bdl: event and team IDs. These scores remain delayed, have separate watchlist entries and cannot open ESPN box scores or player history. The change does not enable a feed, store credentials or change the existing collection schedule. Live integration is pending.
