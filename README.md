@@ -89,3 +89,7 @@ A summary with a conflicting event ID is rejected. If the schedule marks a game 
 ### v0.3.13 NBA snapshot compatibility
 
 The snapshot reader accepts dated BALLDONTLIE NBA feeds with matching source labels and separate bdl: event and team IDs. These scores remain delayed, have separate watchlist entries and cannot open ESPN box scores or player history. The change does not enable a feed, store credentials or change the existing collection schedule. Live integration is pending.
+
+### v0.3.14 league filters during outages
+
+The tab keeps each league’s last available report for the selected Eastern date in memory. If a refresh fails after switching leagues, the previous score remains visible with its original timestamp and a delay warning. Changing the date or reloading the page clears this in-memory history.

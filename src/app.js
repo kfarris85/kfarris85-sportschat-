@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.13';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.13';
+import {mountHistory} from './history-view.js?v=0.3.14';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.14';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -8,6 +8,10 @@ function get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fal
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const saved=get('sc_watch',[]), watch=new Set(Array.isArray(saved)?saved:[]);
 let followToday=true;
+// Keep one Eastern slate in memory. League selection changes the view, not
+// the last successful observation for a league temporarily out of view.
+const lastReports=new Map();
+let reportDay=null;
 let page='home',league='All',day=localDay(),mode='live',filter='all',feeds=[],busy=false,seq=0,detailSeq=0,selected=null,detail=null,detailError='',detailBusy=false;
 document.body.classList.toggle('light',get('sc_theme','dark')==='light');
 const key=g=>g.league+':'+g.id;
@@ -69,13 +73,21 @@ async function refresh(reset=false,updateBox=true){
  if(mode==='demo'){seq++;busy=false;board();return}
  if(busy&&!reset)return;
  const token=++seq, keys=league==='All'?Object.keys(leagues):[league], requestedDay=day;
+ if(reportDay!==requestedDay){
+   lastReports.clear();
+   reportDay=requestedDay;
+ }
  if(reset){feeds=[];selected=detail=null;detailSeq++;detailBusy=false;detailError=''}
  busy=true;board();
  if(page==='arena'&&selected)showDetail();
  let next;
  try{next=await loadSlate(keys,requestedDay)}catch(error){next=keys.map(league=>({league,events:[],unavailable:true,error:String(error?.message??error)}))}
  if(token!==seq)return;
- feeds=next.map(f=>reconcile(f,feeds.find(p=>p.league===f.league)));
+ feeds=next.map(feed=>{
+   const result=reconcile(feed,lastReports.get(feed.league));
+   if(!result.unavailable)lastReports.set(feed.league,result);
+   return result;
+ });
  const wasLive=selected?.state==='in';
  busy=false;
  if(selected){const updated=allRows().find(g=>key(g)===key(selected));selected=updated??{...selected,degraded:true}}
