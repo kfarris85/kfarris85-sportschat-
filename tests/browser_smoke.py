@@ -50,6 +50,24 @@ with sync_playwright() as p:
         event['date']=timestamp
         page.click('#refresh')
         page.locator('.live').wait_for()
+        # Switching leagues during an outage must not discard same-day scores.
+        saved_day=page.locator('#day').input_value()
+        provider['fail']=True
+        for league in ('NHL','NBA','All'):
+            page.select_option('#league',league)
+            page.locator('#refresh:enabled').wait_for()
+            if league=='NHL':
+                assert page.locator('.card').count()==0
+            else:
+                assert page.locator('.score b').all_text_contents()==['0','24'], league
+                assert page.locator('.live').count()==0
+                assert 'delayed' in page.locator('.card').inner_text()
+        page.fill('#day','2020-01-01')
+        page.locator('#refresh:enabled').wait_for()
+        assert page.locator('.card').count()==0
+        provider['fail']=False
+        page.fill('#day',saved_day)
+        page.locator('.live').wait_for()
         # Pin the fixture date, then simulate tab sleep with a pending NBA request.
         page.locator('#day').dispatch_event('change')
         page.wait_for_function("!document.querySelector('#refresh').disabled")
