@@ -168,6 +168,22 @@ with sync_playwright() as p:
         assert 'START UNCONFIRMED' in page.locator('#board').inner_text().upper()
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
         page.click('[data-filter=all]')
+        # Same numeric suffix as the watched ESPN game must not alias it.
+        alt={**delayed,'source':'BALLDONTLIE','id':'bdl:123',
+             'teams':[{**t,'id':'bdl:'+t['id']} for t in delayed['teams']]}
+        snapshot['feeds'][0].update(source='BALLDONTLIE',day=page.locator('#day').input_value(),events=[alt])
+        page.reload()
+        page.locator('#notice:has-text("BALLDONTLIE")').wait_for()
+        assert 'BALLDONTLIE snapshot' in page.locator('.card').inner_text()
+        assert page.locator('[data-watch="NBA:bdl:123"]').get_attribute('aria-pressed')=='false'
+        initial=provider['details']
+        page.click('[data-game="NBA:bdl:123"]')
+        page.get_by_text('Score only.',exact=False).wait_for()
+        page.click('#detailRefresh')
+        page.wait_for_function("!document.querySelector('#notice').innerText.includes('Refreshing')")
+        assert provider['details']==initial
+        assert page.evaluate('document.body.scrollWidth<=innerWidth')
+        page.click('[data-page=games]')
         # EPL uses roster statistics. A listed substitute is not necessarily a participant.
         roster=[{'athlete':{'id':str(i),'displayName':name},'stats':[
             {'name':'appearances','value':played},{'name':'totalGoals','value':0},

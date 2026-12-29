@@ -191,3 +191,21 @@ test('summary status distinguishes interrupted, unfinished and final reports',as
   assert.equal((await read(type)).incomplete,true);
  assert.equal((await read({state:'post',completed:true})).incomplete,false);
 });
+
+test('alternative NBA snapshots preserve source and require isolated IDs',()=>{
+ const source='BALLDONTLIE';
+ const event={...snap.feeds[0].events[0],source,id:'bdl:123',
+   teams:events[0].teams.map((team,i)=>({...team,id:'bdl:'+(i+1)}))};
+ const read=(game,provider=source)=>snapshotFeed({schemaVersion:1,feeds:[{
+  ...snap.feeds[0],day,source:provider,events:[game]}]},'NBA',day);
+ const result=read(event);
+ assert.equal(result.source,'BALLDONTLIE snapshot');
+ assert.equal(result.events[0].source,result.source);
+ assert.equal(result.events[0].id,'bdl:123');
+ assert.equal(result.degraded,true);
+ assert.equal(read({...event,id:'123'}),null);
+ assert.equal(read({...event,teams:events[0].teams}),null);
+ assert.equal(read({...event,source:'ESPN'}),null);
+ assert.equal(read(event,'ESPN'),null);
+ assert.equal(read(event,'unknown'),null);
+});

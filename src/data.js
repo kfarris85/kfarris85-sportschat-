@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.12';
+import {soccerPlayers} from './soccer.js?v=0.3.13';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -60,18 +60,26 @@ export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
  const f=payload.feeds.find(f=>f.league===league&&f.ok===true);
  if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
+ const alternative=f.source==='BALLDONTLIE';
+ if(alternative?(league!=='NBA'||f.day!==day):(f.source!=null&&f.source!=='ESPN'))return null;
+ const source=alternative?'BALLDONTLIE snapshot':'ESPN snapshot';
  if(f.day!==undefined&&f.day!==day)return null;
  if(f.responseAt!=null&&(!validTime(f.responseAt)||Date.parse(f.responseAt)>Date.parse(f.observedAt)+60000))return null;
  const seen=new Set(), events=[];
  for(const e of f.events){
   if(!e||e.league!==league||typeof e.id!=='string'||!e.id||seen.has(e.id)||!validTime(e.start)||!validTeams(e.teams)) return null;
+  const ids=[e.id,...e.teams.map(t=>t.id)];
+  if(alternative){
+   if(e.source!==f.source||!ids.every(id=>/^bdl:[1-9]\d*$/.test(id)))return null;
+  }else if(ids.some(id=>id.startsWith('bdl:'))||
+    (e.source!=null&&!['ESPN','ESPN direct','ESPN snapshot'].includes(e.source)))return null;
   seen.add(e.id);
   if(localDay(e.start)!==day){if(f.day!==undefined)return null;continue;}
-  events.push({...e,...gameStatus(e.status,e.statusName,e.statusDetail),source:'ESPN snapshot',observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
+  events.push({...e,...gameStatus(e.status,e.statusName,e.statusDetail),source,observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
  }
  // Legacy snapshots with no matching games cannot establish a confirmed empty day.
  if(!events.length&&f.day!==day)return null;
- return {league,events,responseAt:f.responseAt??null,observedAt:f.observedAt,source:'ESPN snapshot',degraded:true};
+ return {league,events,responseAt:f.responseAt??null,observedAt:f.observedAt,source,degraded:true};
 }
 async function request(url,fetcher,ms=10000){const r=await fetcher(url,{cache:'no-store',signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error('HTTP '+r.status);return r}
 async function json(...args){return (await request(...args)).json()}
