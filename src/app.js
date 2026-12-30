@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.14';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.14';
+import {mountHistory} from './history-view.js?v=0.3.15';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.15';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -100,7 +100,7 @@ function boxStamp(g){
  const late=detailError||(g.state==='in'&&stale({...detail,state:'in'}));
  return '<small id="boxStamp" class="'+(pending||late?'warn':'muted')+'">Box score retrieved '+esc(time(detail.observedAt))+
    (detail.responseAt?' · HTTP Date '+esc(time(detail.responseAt)):'')+
-   (pending?' · Box score not yet final':'')+
+   (pending?' · Final box score unconfirmed':'')+
    (late?' · Previous statistics, '+age(new Date(detailTime(detail)).toISOString())+' min old':'')+'</small>';
 }
 function showDetail(){

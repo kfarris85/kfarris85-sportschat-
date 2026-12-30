@@ -187,7 +187,7 @@ test('summary event identity must match the game requested when supplied',async(
 
 test('summary status distinguishes interrupted, unfinished and final reports',async()=>{
  const read=type=>loadDetail('NBA','123',async()=>response({header:{id:'123',competitions:[{status:{type}}]}}));
- for(const type of [{state:'in'},{state:'pre'},{completed:false},{state:'post',name:'STATUS_POSTPONED'}])
+ for(const type of [undefined,{}, {state:'post'}, {completed:true}, {state:'post',completed:'false'}, {state:'in'},{state:'pre'},{completed:false},{state:'post',completed:true,name:'STATUS_POSTPONED'}])
   assert.equal((await read(type)).incomplete,true);
  assert.equal((await read({state:'post',completed:true})).incomplete,false);
 });
