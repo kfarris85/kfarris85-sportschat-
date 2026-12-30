@@ -93,3 +93,7 @@ The snapshot reader accepts dated BALLDONTLIE NBA feeds with matching source lab
 ### v0.3.14 league filters during outages
 
 The tab keeps each league’s last available report for the selected Eastern date in memory. If a refresh fails after switching leagues, the previous score remains visible with its original timestamp and a delay warning. Changing the date or reloading the page clears this in-memory history.
+
+### v0.3.15 historical eligibility
+
+Streakboard requires a completed postgame summary. Missing or inconsistent completion fields count as unknown and stay out of the sample even if the schedule says final.

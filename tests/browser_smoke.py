@@ -122,6 +122,10 @@ with sync_playwright() as p:
         page.get_by_text('1 failed request',exact=False).wait_for()
         assert 'No eligible games' in page.locator('#history').inner_text()
         del provider['summary_id']
+        # A completed schedule entry cannot confirm a statusless summary.
+        page.click("#history form button")
+        page.get_by_text("1 unknown · 0 failed requests",exact=False).wait_for()
+        assert "No eligible games" in page.locator("#history").inner_text()
         provider['status']={'state':'in','completed':False}
         page.click('#history form button')
         page.get_by_text('1 unknown · 0 failed requests',exact=False).wait_for()

@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.14';
+import {soccerPlayers} from './soccer.js?v=0.3.15';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -126,7 +126,7 @@ export async function loadDetail(league,id,fetcher=fetch){
  const detail=normalizeDetail(payload,league);
  // The schedule can be final before the summary cache catches up.
  const status=header?.competitions?.[0]?.status?.type;
- const incomplete=status?.completed===false||status?.state==='pre'||status?.state==='in'||
+ const incomplete=status?.completed!==true||status?.state!=='post'||
    gameStatus(status?.state,status?.name,status?.shortDetail).state==='interrupted';
  const stamp=Date.parse(response.headers?.get?.('date'));
  if(stamp>Date.now()+60000)throw Error('Future box score timestamp');
