@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.15';
+import {soccerPlayers} from './soccer.js?v=0.3.16';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -29,7 +29,14 @@ export function reconcile(feed,prior){
  const degraded=Boolean(retain||feed.degraded);
  return {...chosen,error:feed.error,degraded,events:chosen.events.map(game=>({...game,degraded}))};
 }
-const validTime=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
+// A zone-less time would be interpreted in the viewer's device time zone.
+function validTime(t){
+ if(typeof t!=='string'||!/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/i.test(t))return false;
+ if(!Number.isFinite(Date.parse(t)))return false;
+ // Date.parse silently rolls some impossible calendar dates into the next month.
+ const date=t.slice(0,10);
+ return new Date(date+'T00:00:00Z').toISOString().startsWith(date);
+}
 const numberScore=x=>x===null||x===undefined||x===''?null:typeof x==='number'||typeof x==='string'?Number(x):NaN;
 const text=(v,otherwise='')=>typeof v==='string'?v:otherwise;
 const stateOf=s=>['pre','in','post'].includes(s)?s:'unknown';
@@ -75,7 +82,7 @@ export function snapshotFeed(payload,league,day){
     (e.source!=null&&!['ESPN','ESPN direct','ESPN snapshot'].includes(e.source)))return null;
   seen.add(e.id);
   if(localDay(e.start)!==day){if(f.day!==undefined)return null;continue;}
-  events.push({...e,...gameStatus(e.status,e.statusName,e.statusDetail),source,observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:payload.generatedAt??null});
+  events.push({...e,...gameStatus(e.status,e.statusName,e.statusDetail),source,observedAt:f.observedAt,responseAt:f.responseAt??null,generatedAt:validTime(payload.generatedAt)?payload.generatedAt:null});
  }
  // Legacy snapshots with no matching games cannot establish a confirmed empty day.
  if(!events.length&&f.day!==day)return null;
@@ -157,6 +164,6 @@ export async function nbaSchedule(teamId,day,fetcher=fetch){
    e.competitions[0].status.type.state==='post' &&
    !interruptions.some(([pattern])=>pattern.test(text(e.competitions[0].status.type.name)+' '+text(e.competitions[0].status.type.shortDetail))) &&
    e.competitions[0].competitors?.some(t=>String(t.team?.id)===teamId) &&
-   /^\d+$/.test(e.id)&&localDay(e.date)&&localDay(e.date)<=day)
+   /^\d+$/.test(e.id)&&validTime(e.date)&&localDay(e.date)<=day)
    .map(e=>({id:String(e.id),start:e.date,state:'post',league:'NBA',name:e.shortName}));
 }

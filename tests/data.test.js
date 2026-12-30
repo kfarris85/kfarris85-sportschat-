@@ -30,7 +30,7 @@ test('schedule uses season ending year and excludes later or incomplete games',a
  const game={id:'1',date:at,seasonType:{type:2},competitions:[{competitors:[{team:{id:'2'}}],status:{type:{completed:true,state:'post'}}}]};
  const games=await nbaSchedule('2',day,async url=>{
   assert.match(url,/season=2027&seasontype=2/);
-  return response({team:{id:"2"},events:[game,{...game,id:'2',date:'2026-12-22T12:00Z'},{...game,id:'3',competitions:[]}]});
+  return response({team:{id:"2"},events:[game,{...game,id:'4',date:'2026-12-17T17:00'},{...game,id:'2',date:'2026-12-22T12:00Z'},{...game,id:'3',competitions:[]}]});
  });
  assert.deepEqual(games.map(g=>g.id),['1']);
 });
@@ -208,4 +208,19 @@ test('alternative NBA snapshots preserve source and require isolated IDs',()=>{
  assert.equal(read({...event,source:'ESPN'}),null);
  assert.equal(read(event,'ESPN'),null);
  assert.equal(read(event,'unknown'),null);
+});
+
+test('scores require absolute timestamps regardless of the device time zone',()=>{
+ const feed=snap.feeds[0];
+ for(const invalid of ['2026-12-18T15:00:00','2026-12-18','2026-02-30T14:00Z','1']){
+  assert.throws(()=>normalizeDirect({events:[{...e,date:invalid}]},'NBA',at));
+  for(const field of ['observedAt','responseAt']){
+   assert.equal(snapshotFeed({...snap,feeds:[{...feed,[field]:invalid}]},'NBA',day),null);
+  }
+  assert.equal(snapshotFeed({...snap,feeds:[{...feed,events:[{...feed.events[0],start:invalid}]}]},'NBA',day),null);
+ }
+ const offset='2026-12-18T10:00-05:00';
+ const result=snapshotFeed({...snap,generatedAt:'2026-12-18T15:03',feeds:[{...feed,observedAt:offset}]},'NBA',day);
+ assert.equal(result.events[0].observedAt,offset);
+ assert.equal(result.events[0].generatedAt,null);
 });

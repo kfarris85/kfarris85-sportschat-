@@ -97,3 +97,7 @@ The tab keeps each league’s last available report for the selected Eastern dat
 ### v0.3.15 historical eligibility
 
 Streakboard requires a completed postgame summary. Missing or inconsistent completion fields count as unknown and stay out of the sample even if the schedule says final.
+
+### v0.3.16 time zones
+
+Score feeds and NBA schedules require game times with an explicit UTC marker or offset. Invalid snapshot timestamps cannot establish freshness. An ambiguous assembly time is omitted while valid source times remain visible.
