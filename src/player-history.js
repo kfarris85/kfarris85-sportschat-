@@ -1,4 +1,4 @@
-import { summarizeStreak } from './streaks.js?v=0.3.18';
+import { summarizeStreak } from './streaks.js?v=0.3.19';
 // Bounded completed-game sample; callers must supply games for the selected team.
 // A missing box score is not a zero or a confirmed DNP.
 export async function collectPlayerHistory(games, {teamId, playerId, category, label, threshold, loadDetail, limit=10}) {
@@ -27,5 +27,5 @@ export async function collectPlayerHistory(games, {teamId, playerId, category, l
       Number.isSafeInteger(Number(raw))?Number(raw):null;
     logs.push({gameId:g.id,start:g.start,final:true,value,didNotPlay});
   }
-  return {...summarizeStreak(logs,threshold),requestedGames:selected.length,failed,coverageComplete:failed===0 && logs.every(r=>Number.isFinite(r.value)),logs};
+  return {...summarizeStreak(logs,threshold),requestedGames:selected.length,failed,coverageComplete:failed===0 && logs.every(r=>r.didNotPlay===true||Number.isFinite(r.value)),logs};
 }

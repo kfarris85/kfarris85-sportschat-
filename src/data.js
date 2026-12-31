@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.18';
+import {soccerPlayers} from './soccer.js?v=0.3.19';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -131,7 +131,19 @@ export async function loadSlate(keys,day,fetcher=fetch,priorDay=null){
 export function normalizeDetail(d,league){
  if(!d||typeof d!=='object'||(!d.header&&!d.boxscore&&!d.gameInfo))throw Error('Malformed game details');
  const stats=(d.boxscore?.teams??[]).map(t=>({name:text(t.team?.displayName,'Team'),rows:(t.statistics??[]).filter(s=>s.displayValue!=null).map(s=>({label:text(s.label)||text(s.name),value:String(s.displayValue)}))}));
- const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>({teamId:String(t.team?.id??""),dnp:(group.athletes??[]).filter(a=>a.didNotPlay).map(a=>String(a.athlete?.id)),team:text(t.team?.displayName,'Team'),category:text(group.name),labels:group.labels??[],rows:(group.athletes??[]).filter(a=>!a.didNotPlay&&Array.isArray(a.stats)&&a.stats.length).map(a=>({id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),values:a.stats.map(String)}))})));
+ const players=(d.boxscore?.players??[]).flatMap(t=>(t.statistics??[]).map(group=>{
+   const athletes=Array.isArray(group.athletes)?group.athletes:[];
+   // Unrecognized participation flags cannot confirm a DNP or an appearance.
+   const rows=athletes.filter(a=>a&&(a.didNotPlay===false||a.didNotPlay===undefined)&&
+     Array.isArray(a.stats)&&a.stats.length).map(a=>({
+       id:String(a.athlete?.id??''),name:text(a.athlete?.displayName,'Player'),
+       values:a.stats.map(v=>typeof v==='string'||Number.isFinite(v)?String(v):'—')
+     }));
+   const dnp=athletes.filter(a=>a?.didNotPlay===true&&a.athlete?.id!=null)
+     .map(a=>String(a.athlete.id));
+   return {teamId:String(t.team?.id??''),team:text(t.team?.displayName,'Team'),
+     category:text(group.name),labels:Array.isArray(group.labels)?group.labels:[],dnp,rows};
+ }));
  if((league==='EPL'||league==='MLS')&&!players.some(group=>group.rows.length))players.push(...soccerPlayers(d.rosters));
  return {venue:text(d.gameInfo?.venue?.fullName),stats:stats.filter(t=>t.rows.length),players,observedAt:new Date().toISOString()};
 }

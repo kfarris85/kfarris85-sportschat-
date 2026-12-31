@@ -109,3 +109,7 @@ Today advances at Eastern midnight. If this tab last saw a game in progress yest
 ### v0.3.18 previous-night fallback
 
 On a new visit during an outage, yesterday’s shortcut can also be restored from the existing fallback request if it contains games last reported in progress for the previous Eastern date. These scores stay on their own date, remain unconfirmed and never count as current availability. No browser storage or extra background requests are required.
+
+### v0.3.19 player participation
+
+Only a boolean true confirms a DNP. Ambiguous participation flags and malformed stat cells are unknown and excluded from the sample. A recorded zero remains eligible. A confirmed DNP is accounted for in coverage but never contributes to a hit or miss.

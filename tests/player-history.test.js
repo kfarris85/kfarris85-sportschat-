@@ -44,3 +44,28 @@ test('a non-final box score cannot supply a hit for a completed schedule entry',
  assert.equal(result.coverageComplete,false);
  assert.equal(result.failed,0);
 });
+
+import {normalizeDetail} from '../src/data.js';
+test('box score parsing distinguishes confirmed DNP, unknown participation and a real zero',async()=>{
+ const read=async athlete=>collectPlayerHistory(games,{
+  teamId:'2',playerId:'p',category:'stats',label:'PTS',threshold:0,limit:1,
+  loadDetail:async()=>normalizeDetail({boxscore:{players:[{team:{id:'2'},statistics:[{
+   name:'stats',labels:['PTS'],athletes:[{athlete:{id:'p'},stats:[0],...athlete}]
+  }]}]}},'NBA')
+ });
+ for(const athlete of [{didNotPlay:'false'},{didNotPlay:1},{didNotPlay:null},{stats:[[0]]},{stats:[null]}]){
+  const r=await read(athlete);
+  assert.equal(r.logs[0].didNotPlay,false);
+  assert.equal(r.eligibleGames,0);
+  assert.equal(r.coverageComplete,false);
+ }
+ const absent=await read({didNotPlay:true});
+ assert.equal(absent.logs[0].didNotPlay,true);
+ assert.equal(absent.eligibleGames,0);
+ assert.equal(absent.coverageComplete,true);
+ for(const athlete of [{didNotPlay:false},{}]){
+  const zero=await read(athlete);
+  assert.equal(zero.eligibleGames,1);
+  assert.equal(zero.logs[0].value,0);
+ }
+});
