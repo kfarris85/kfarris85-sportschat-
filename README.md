@@ -113,3 +113,7 @@ On a new visit during an outage, yesterday’s shortcut can also be restored fro
 ### v0.3.19 player participation
 
 Only a boolean true confirms a DNP. Ambiguous participation flags and malformed stat cells are unknown and excluded from the sample. A recorded zero remains eligible. A confirmed DNP is accounted for in coverage but never contributes to a hit or miss.
+
+### Release file verification
+
+The unit suite checks the package version against the footer, stylesheet, app entry and versioned static imports. After Pages succeeds, run `VERIFY_SPORTSCHAT_PAGES=1 node --test tests/release.test.js` from the deployed checkout with curl installed. This additionally compares the public HTML and referenced files byte for byte using their browser URLs. A mismatch fails the check. No score provider requests are made.
