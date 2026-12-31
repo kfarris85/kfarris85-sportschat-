@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.16';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.16';
+import {mountHistory} from './history-view.js?v=0.3.17';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.17';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -8,10 +8,10 @@ function get(key,fallback){try{return JSON.parse(localStorage.getItem(key))??fal
 function save(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const saved=get('sc_watch',[]), watch=new Set(Array.isArray(saved)?saved:[]);
 let followToday=true;
-// Keep one Eastern slate in memory. League selection changes the view, not
-// the last successful observation for a league temporarily out of view.
-const lastReports=new Map();
-let reportDay=null;
+// Keep yesterday separate so a late game survives midnight without
+// contaminating today's board. Derive yesterday from the Eastern date, even on DST days.
+const reportsByDay=new Map();
+const yesterday=()=>new Date(Date.parse(localDay()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
 let page='home',league='All',day=localDay(),mode='live',filter='all',feeds=[],busy=false,seq=0,detailSeq=0,selected=null,detail=null,detailError='',detailBusy=false;
 document.body.classList.toggle('light',get('sc_theme','dark')==='light');
 const key=g=>g.league+':'+g.id;
@@ -48,11 +48,14 @@ function status(){
  notice.textContent=(busy?'Refreshing scores… · ':'')+(feeds.length?(providers.length?providers.join(' + ')+' · ':'')+feeds.filter(f=>!f.unavailable).length+'/'+feeds.length+' feeds available':'Loading sports feeds')+(failed.length?' · unavailable: '+failed.join(', '):'')+(delayed.length?' · delayed/fallback: '+delayed.join(', '):'') +(expired.length?' · STALE: '+expired.join(', '):'')+freshness+' · forecasts not validated';
 }
 function scoreboardShell(){
- app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['unconfirmed','Unconfirmed'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
+ app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><button id="overnight" hidden>View yesterday’s late games</button><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['unconfirmed','Unconfirmed'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
  board();
 }
 function board(){
  status();if(!$('board'))return;
+ const prior=reportsByDay.get(yesterday());
+ $('overnight').hidden=mode!=='live'||day!==localDay()||!prior||
+   ![...prior.values()].some(f=>(league==='All'||league===f.league)&&f.events.some(g=>g.state==='in'));
  // Replacing the cards detaches the focused button. Remember its game ID
  // on each render, so a pending response never steals focus from the toolbar.
  const grid=$('board'), active=document.activeElement;
@@ -73,10 +76,10 @@ async function refresh(reset=false,updateBox=true){
  if(mode==='demo'){seq++;busy=false;board();return}
  if(busy&&!reset)return;
  const token=++seq, keys=league==='All'?Object.keys(leagues):[league], requestedDay=day;
- if(reportDay!==requestedDay){
-   lastReports.clear();
-   reportDay=requestedDay;
- }
+ const keep=new Set([requestedDay,localDay(),yesterday()]);
+ for(const date of reportsByDay.keys())if(!keep.has(date))reportsByDay.delete(date);
+ const lastReports=reportsByDay.get(requestedDay)??new Map();
+ reportsByDay.set(requestedDay,lastReports);
  if(reset){feeds=[];selected=detail=null;detailSeq++;detailBusy=false;detailError=''}
  busy=true;board();
  if(page==='arena'&&selected)showDetail();
@@ -147,6 +150,7 @@ document.addEventListener('click',e=>{
  if(b.id==='theme'){document.body.classList.toggle('light');save('sc_theme',document.body.classList.contains('light')?'light':'dark')}
  if(b.id==='mode')changeMode();
  if(b.id==='refresh'){refresh()}
+ if(b.id==='overnight'){followToday=false;day=yesterday();$('day').value=day;filter='all';refresh(true)}
  if(b.id==='today'){followToday=true;day=localDay();$('day').value=day;refresh(true)}
  if(b.id==='detailRefresh'){refresh(false,false);fetchDetail()}
  if(b.id==='elo'){try{const h=$('h').valueAsNumber,a=$('a').valueAsNumber;$('eloout').textContent=(elo(h,a)*100).toFixed(1)+'% illustrative home probability'}catch{$('eloout').textContent='Invalid input'}}

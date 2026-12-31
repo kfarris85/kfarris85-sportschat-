@@ -25,3 +25,4 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for i in {1..10}; do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           python tests/browser_smoke.py
+          python tests/overnight.py

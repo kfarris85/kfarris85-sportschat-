@@ -101,3 +101,7 @@ Streakboard requires a completed postgame summary. Missing or inconsistent compl
 ### v0.3.16 time zones
 
 Score feeds and NBA schedules require game times with an explicit UTC marker or offset. Invalid snapshot timestamps cannot establish freshness. An ambiguous assembly time is omitted while valid source times remain visible.
+
+### v0.3.17 overnight scores
+
+Today advances at Eastern midnight. If this tab last saw a game in progress yesterday, “View yesterday’s late games” opens yesterday’s slate with the current league and all statuses. During an outage, previously observed scores retain their timestamps and remain outside the live count. Today returns to the current slate. This in-memory history is limited to today, yesterday and the selected date and does not survive a reload.
