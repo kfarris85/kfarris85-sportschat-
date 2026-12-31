@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.17';
+import {soccerPlayers} from './soccer.js?v=0.3.18';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -65,7 +65,7 @@ export function normalizeDirect(payload,league,observedAt){
 }
 export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
- const f=payload.feeds.find(f=>f.league===league&&f.ok===true);
+ const f=payload.feeds.find(f=>f?.league===league&&f.ok===true);
  if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
  const alternative=f.source==='BALLDONTLIE';
  if(alternative?(league!=='NBA'||f.day!==day):(f.source!=null&&f.source!=='ESPN'))return null;
@@ -111,11 +111,22 @@ export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.
   throw error;
  }
 }
-export async function loadSlate(keys,day,fetcher=fetch){
+export async function loadSlate(keys,day,fetcher=fetch,priorDay=null){
  let pending;
  const snapshot=()=>pending??=json(snapshotUrl,fetcher,5000);
  const result=await Promise.allSettled(keys.map(league=>loadLeague(league,day,{fetcher,snapshot})));
- return result.map((r,i)=>r.status==='fulfilled'?r.value:{league:keys[i],events:[],error:String(r.reason?.message??r.reason),unavailable:true});
+ // Reuse the same fallback request. Yesterday never counts toward today's availability.
+ const payload=priorDay&&pending?await pending.catch(()=>null):null;
+ return result.map((r,i)=>{
+   if(r.status==='fulfilled')return r.value;
+   const league=keys[i];
+   const missing={league,events:[],error:String(r.reason?.message??r.reason),unavailable:true};
+   if(Array.isArray(payload?.feeds)&&payload.feeds.some(f=>f?.league===league&&f.day===priorDay)){
+     const prior=snapshotFeed(payload,league,priorDay);
+     if(prior?.events.some(g=>g.state==='in'))missing.overnight=prior;
+   }
+   return missing;
+ });
 }
 export function normalizeDetail(d,league){
  if(!d||typeof d!=='object'||(!d.header&&!d.boxscore&&!d.gameInfo))throw Error('Malformed game details');

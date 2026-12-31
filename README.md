@@ -105,3 +105,7 @@ Score feeds and NBA schedules require game times with an explicit UTC marker or 
 ### v0.3.17 overnight scores
 
 Today advances at Eastern midnight. If this tab last saw a game in progress yesterday, “View yesterday’s late games” opens yesterday’s slate with the current league and all statuses. During an outage, previously observed scores retain their timestamps and remain outside the live count. Today returns to the current slate. This in-memory history is limited to today, yesterday and the selected date and does not survive a reload.
+
+### v0.3.18 previous-night fallback
+
+On a new visit during an outage, yesterday’s shortcut can also be restored from the existing fallback request if it contains games last reported in progress for the previous Eastern date. These scores stay on their own date, remain unconfirmed and never count as current availability. No browser storage or extra background requests are required.

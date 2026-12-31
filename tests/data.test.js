@@ -224,3 +224,21 @@ test('scores require absolute timestamps regardless of the device time zone',()=
  assert.equal(result.events[0].observedAt,offset);
  assert.equal(result.events[0].generatedAt,null);
 });
+
+test('one fallback request recovers only yesterday’s active games outside today’s slate',async()=>{
+ let requests=0;
+ const fetcher=async url=>{
+  if(!url.includes('raw.githubusercontent.com'))throw Error('offline');
+  requests++;
+  return response({...snap,feeds:[{...snap.feeds[0],day}]});
+ };
+ const [nba,nfl]=await loadSlate(['NBA','NFL'],'2026-12-19',fetcher,day);
+ assert.equal(requests,1);
+ assert.equal(nba.unavailable,true);
+ assert.deepEqual(nba.events,[]);
+ assert.equal(nba.overnight.observedAt,at);
+ assert.equal(nba.overnight.degraded,true);
+ assert.equal(nfl.overnight,undefined);
+ const [later]=await loadSlate(['NBA'],'2026-12-20',fetcher,'2026-12-19');
+ assert.equal(later.overnight,undefined);
+});

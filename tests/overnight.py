@@ -15,11 +15,14 @@ with sync_playwright() as p:
     for width in (320, 390, 1280):
         page = browser.new_page(viewport={'width': width, 'height': 800}, timezone_id='Asia/Tokyo')
         offline = False
+        fallback = None
 
         def intercept(route):
             target = route.request.url
             if target.startswith(url):
                 return route.continue_()
+            if fallback and target.startswith('https://raw.githubusercontent.com/'):
+                return route.fulfill(json=fallback)
             if offline or 'scoreboard?' not in target:
                 return route.abort()
             return route.fulfill(json={'events': [game] if '/nba/' in target else []})
@@ -43,6 +46,20 @@ with sync_playwright() as p:
         page.click('#today')
         expect(page.locator('#day')).to_have_value('2026-12-31')
         expect(scores).to_have_count(0)
+        # A new tab has no lastReports. Only the prior Eastern slate is available.
+        fallback = dict(schemaVersion=1, feeds=[dict(
+            league='NBA', day='2026-12-30', ok=True, observedAt='2026-12-31T04:50:00Z',
+            events=[dict(id='801', league='NBA', start=game['date'], status='in', teams=[
+                dict(id='1', name='Away', home=False, score=95),
+                dict(id='2', name='Home', home=True, score=96)])])])
+        page.reload()
+        expect(page.locator('#overnight')).to_be_visible(timeout=3000)
+        expect(scores).to_have_count(0)
+        fallback = None
+        page.click('#overnight')
+        expect(scores).to_have_text(['95', '96'])
+        expect(page.locator('#board')).to_contain_text('STALE')
+        expect(page.locator('.live')).to_have_count(0)
         page.close()
         print(width, 'Eastern midnight and offline recovery passed')
     browser.close()
