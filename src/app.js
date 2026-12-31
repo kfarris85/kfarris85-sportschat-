@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.17';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.17';
+import {mountHistory} from './history-view.js?v=0.3.18';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.18';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -83,10 +83,16 @@ async function refresh(reset=false,updateBox=true){
  if(reset){feeds=[];selected=detail=null;detailSeq++;detailBusy=false;detailError=''}
  busy=true;board();
  if(page==='arena'&&selected)showDetail();
+ const previousDay=requestedDay===localDay()?yesterday():null;
  let next;
- try{next=await loadSlate(keys,requestedDay)}catch(error){next=keys.map(league=>({league,events:[],unavailable:true,error:String(error?.message??error)}))}
+ try{next=await loadSlate(keys,requestedDay,fetch,previousDay)}catch(error){next=keys.map(league=>({league,events:[],unavailable:true,error:String(error?.message??error)}))}
  if(token!==seq)return;
- feeds=next.map(feed=>{
+ feeds=next.map(({overnight,...feed})=>{
+   if(overnight&&previousDay===yesterday()){
+     const prior=reportsByDay.get(previousDay)??new Map();
+     prior.set(feed.league,reconcile(overnight,prior.get(feed.league)));
+     reportsByDay.set(previousDay,prior);
+   }
    const result=reconcile(feed,lastReports.get(feed.league));
    if(!result.unavailable)lastReports.set(feed.league,result);
    return result;
