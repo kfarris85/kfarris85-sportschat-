@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.20';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.20';
+import {mountHistory} from './history-view.js?v=0.3.21';
+import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.21';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
