@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.20';
+import {soccerPlayers} from './soccer.js?v=0.3.21';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -93,6 +93,18 @@ export function snapshotFeed(payload,league,day){
 }
 async function request(url,fetcher,ms=10000){const r=await fetcher(url,{cache:'no-store',signal:AbortSignal.timeout(ms)});if(!r.ok)throw Error('HTTP '+r.status);return r}
 async function json(...args){return (await request(...args)).json()}
+function coversSlate(candidate,events,stamp){
+ if(candidate?.source!=='ESPN snapshot'||!candidate.responseAt||
+    Math.min(Date.parse(candidate.responseAt),Date.parse(candidate.observedAt))<=stamp)return false;
+ const byId=new Map(candidate.events.map(g=>[g.id,g]));
+ return events.every(game=>{
+   const next=byId.get(game.id);
+   if(!next||game.state==='post'&&next.state!=='post'||
+      game.state==='in'&&!['in','post','interrupted'].includes(next.state))return false;
+   return game.teams.every(t=>next.teams.some(n=>n.id===t.id&&n.home===t.home&&
+     (t.score===null||n.score!==null)));
+ });
+}
 export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.resolve(null)}={}){
  if(!Object.hasOwn(leagues,league)||!/^\d{4}-\d{2}-\d{2}$/.test(day))throw Error('Invalid league or date');
  try{
@@ -107,6 +119,11 @@ export async function loadLeague(league,day,{fetcher=fetch,snapshot=()=>Promise.
   const games=normalizeDirect(payload,league,observedAt);
   const events=games.filter(g=>localDay(g.start)===day).map(g=>({...g,responseAt}));
   if(games.length&&!events.length)throw Error('No games match requested Eastern date');
+  if(responseAt&&events.some(g=>g.state==='in'&&stale(g))){
+   // A failed secondary lookup must never discard the direct report.
+   const candidate=await snapshot().then(data=>snapshotFeed(data,league,day)).catch(()=>null);
+   if(coversSlate(candidate,events,stamp))return candidate;
+  }
   return {league,events,responseAt,source:'ESPN direct',observedAt,degraded:false};
  }catch(error){
   const fallback=snapshotFeed(await snapshot().catch(()=>null),league,day);

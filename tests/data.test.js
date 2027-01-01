@@ -264,3 +264,29 @@ test('duplicate league reports fail in either order without losing other leagues
   }
  }
 });
+
+test('stale live responses use only a newer snapshot covering the same games and teams',async()=>{
+ const date=new Date(Date.now()-240000).toUTCString();
+ const observedAt=new Date(Date.now()-30000).toISOString();
+ const game=snap.feeds[0].events[0];
+ const read=async overrides=>{
+  const [feed]=await loadSlate(['NBA'],day,async url=>{
+   if(url.includes('scoreboard'))return {...response(payload),headers:new Headers({date})};
+   if(!overrides)throw Error('offline');
+   return response({...snap,feeds:[{...snap.feeds[0],day,observedAt,responseAt:observedAt,...overrides}]});
+  });
+  return feed;
+ };
+ const newer=await read({});
+ assert.equal(newer.source,'ESPN snapshot');
+ assert.equal(newer.degraded,true);
+ assert.equal(newer.responseAt,observedAt);
+ for(const invalid of [null,{responseAt:null},{responseAt:new Date(date).toISOString()},
+   {events:[]},{events:[{...game,id:'999'}]},{events:[{...game,status:'pre'}]},
+   {events:[{...game,teams:game.teams.map(t=>({...t,score:null}))}]},
+   {events:[{...game,teams:game.teams.map(t=>({...t,id:t.id+'x'}))}]}]){
+  const direct=await read(invalid);
+  assert.equal(direct.source,'ESPN direct');
+  assert.equal(displayGame(direct.events[0]).degraded,true);
+ }
+});

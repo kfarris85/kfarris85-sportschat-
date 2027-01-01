@@ -121,3 +121,7 @@ The unit suite checks the package version against the footer, stylesheet, app en
 ### v0.3.20 conflicting fallback reports
 
 If a snapshot lists a league twice, that league is unavailable for both current and overnight recovery. Previously accepted scores keep their original timestamps and delayed labels. Other leagues remain usable.
+
+### v0.3.21 stale live responses
+
+When a direct live score is at least two minutes old according to its HTTP Date, the app checks the shared fallback snapshot. A replacement needs a newer source timestamp, matching games and teams, and all previously reported scores. Snapshot scores remain delayed. A missing or unusable snapshot leaves the stale direct report available.

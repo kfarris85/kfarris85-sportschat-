@@ -25,6 +25,9 @@ with sync_playwright() as p:
                 held.append(r)
                 return
             provider['calls']+=1
+            if provider.get('cached') and '/nba/' in r.request.url:
+                return r.fulfill(json={'events':[event]},headers={'Date':provider['cached'],
+                    'Access-Control-Expose-Headers':'Date','Access-Control-Allow-Origin':'*'})
             if provider['fail']: return r.fulfill(status=503,body='offline')
             return r.fulfill(json={'events':[event] if '/nba/' in r.request.url else []})
         page.route('https://site.api.espn.com/**',route)
@@ -177,6 +180,20 @@ with sync_playwright() as p:
         assert page.get_by_text('Los Angeles',exact=False).count()>0
         assert not errors,errors
         print(f'{width}px: navigation, filters, watchlist, details, player box score, refresh failure retention, theme, models, demo passed')
+        # A stale 200 response must not hide a more recent complete snapshot.
+        now=datetime.datetime.now(datetime.timezone.utc)
+        provider['cached']=(now-datetime.timedelta(minutes=5)).strftime('%a, %d %b %Y %H:%M:%S GMT')
+        seen=(now-datetime.timedelta(seconds=30)).isoformat()
+        recent={'schemaVersion':1,'feeds':[{'league':'NBA','ok':True,'observedAt':seen,
+            'responseAt':seen,'events':[{'id':'123','league':'NBA','start':timestamp,'status':'in',
+              'teams':[{'id':'a','name':'Away','score':3,'home':False},
+                       {'id':'b','name':'Home','score':28,'home':True}]}]}]}
+        page.route('https://raw.githubusercontent.com/**',lambda r:r.fulfill(json=recent))
+        page.reload()
+        page.locator('.card:has-text("ESPN snapshot")').wait_for(timeout=5000)
+        assert page.locator('.score b').all_text_contents()==['3','28']
+        assert page.locator('.live').count()==0
+        del provider['cached']
         # A newly assembled snapshot must not disguise old source observations.
         provider['fail']=True
         original=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(hours=7)).isoformat()
