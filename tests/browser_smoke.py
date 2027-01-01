@@ -200,6 +200,16 @@ with sync_playwright() as p:
         assert 'START UNCONFIRMED' in page.locator('#board').inner_text().upper()
         assert page.evaluate('document.body.scrollWidth<=innerWidth')
         page.click('[data-filter=all]')
+        # Conflicting league reports cannot overwrite the last accepted score.
+        snapshot['feeds'].insert(0,{**snapshot['feeds'][0],'events':[{**delayed,'id':'999'}]})
+        page.click('#refresh')
+        page.locator('#refresh:enabled').wait_for()
+        assert page.locator('[data-game="NBA:123"]').count()==1
+        assert page.locator('[data-game="NBA:999"]').count()==0
+        page.reload()
+        page.locator('#notice:has-text("0/8 feeds available")').wait_for()
+        assert page.locator('[data-game]').count()==0
+        snapshot['feeds'].pop(0)
         # Same numeric suffix as the watched ESPN game must not alias it.
         alt={**delayed,'source':'BALLDONTLIE','id':'bdl:123',
              'teams':[{**t,'id':'bdl:'+t['id']} for t in delayed['teams']]}
