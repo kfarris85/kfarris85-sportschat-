@@ -290,3 +290,27 @@ test('stale live responses use only a newer snapshot covering the same games and
   assert.equal(displayGame(direct.events[0]).degraded,true);
  }
 });
+
+test('blank scores stay missing and malformed direct scores never become points',()=>{
+ const read=score=>{
+  const game=structuredClone(e);
+  game.competitions[0].competitors[0].score=score;
+  return normalizeDirect({events:[game]},'NBA',at)[0].teams[0].score;
+ };
+ assert.equal(read('  '),null);
+ assert.equal(read(' 0 '),0);
+ for(const bad of ['0x10','1e2',-1,1.5,Number.MAX_SAFE_INTEGER+1,true,[],{}])
+  assert.throws(()=>read(bad),/Malformed/);
+});
+
+test('invalid sides and IDs cannot identify a matchup',()=>{
+ for(const field of [{homeAway:'neutral'},{homeAway:null},{team:{id:[],displayName:'A'}},
+    {team:{id:'bdl:123',displayName:'A'}},{team:{id:' ',displayName:'A'}}]){
+  const game=structuredClone(e);
+  Object.assign(game.competitions[0].competitors[0],field);
+  assert.throws(()=>normalizeDirect({events:[game]},'NBA',at),/Malformed/);
+ }
+ const broken=structuredClone(snap);
+ broken.feeds[0].events[0].teams[0].score=1.5;
+ assert.equal(snapshotFeed(broken,'NBA',day),null);
+});

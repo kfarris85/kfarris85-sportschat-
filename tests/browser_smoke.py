@@ -44,6 +44,13 @@ with sync_playwright() as p:
         assert provider['calls']>before
         assert page.locator('[data-game="NBA:123"]:focus').count()==1, 'refresh lost game focus'
         assert page.locator('.score b').all_text_contents()==['0','24']
+        # A malformed score cannot silently replace 24 with 100.
+        event['competitions'][0]['competitors'][1]['score']='1e2'
+        page.click('#refresh')
+        page.locator('#refresh:enabled').wait_for()
+        assert page.locator('.score b').all_text_contents()==['0','24']
+        assert page.locator('.live').count()==0
+        event['competitions'][0]['competitors'][1]['score']='24'
         # A wrong-day response must not clear the selected slate or count as live.
         event['date']=(datetime.datetime.fromisoformat(timestamp)+datetime.timedelta(days=2)).isoformat()
         page.click('#refresh')

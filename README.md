@@ -125,3 +125,7 @@ If a snapshot lists a league twice, that league is unavailable for both current 
 ### v0.3.21 stale live responses
 
 When a direct live score is at least two minutes old according to its HTTP Date, the app checks the shared fallback snapshot. A replacement needs a newer source timestamp, matching games and teams, and all previously reported scores. Snapshot scores remain delayed. A missing or unusable snapshot leaves the stale direct report available.
+
+### v0.3.22 score validation
+
+A blank score stays missing. Only nonnegative whole scores and explicit home and away sides are accepted. Invalid direct reports fall back to a usable snapshot or the previous delayed report.
