@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.19';
+import {soccerPlayers} from './soccer.js?v=0.3.20';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -65,8 +65,11 @@ export function normalizeDirect(payload,league,observedAt){
 }
 export function snapshotFeed(payload,league,day){
  if(payload?.schemaVersion!==1||!Array.isArray(payload.feeds))return null;
- const f=payload.feeds.find(f=>f?.league===league&&f.ok===true);
- if(!f||!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
+ // The snapshot contract allows one report per league. Never select by array order.
+ const matches=payload.feeds.filter(feed=>feed?.league===league);
+ if(matches.length!==1||matches[0].ok!==true)return null;
+ const [f]=matches;
+ if(!validTime(f.observedAt)||Date.parse(f.observedAt)>Date.now()+60000||!Array.isArray(f.events))return null;
  const alternative=f.source==='BALLDONTLIE';
  if(alternative?(league!=='NBA'||f.day!==day):(f.source!=null&&f.source!=='ESPN'))return null;
  const source=alternative?'BALLDONTLIE snapshot':'ESPN snapshot';

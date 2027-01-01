@@ -242,3 +242,25 @@ test('one fallback request recovers only yesterday’s active games outside toda
  const [later]=await loadSlate(['NBA'],'2026-12-20',fetcher,'2026-12-19');
  assert.equal(later.overnight,undefined);
 });
+
+test('duplicate league reports fail in either order without losing other leagues or prior scores',async()=>{
+ const nba={...snap.feeds[0],day};
+ const nfl={league:'NFL',ok:true,day,observedAt:at,events:[]};
+ const previous=snapshotFeed(snap,'NBA',day);
+ for(const other of [{...nba,events:[]},{...nba,ok:false},{...nba,day:'2026-12-17'}]){
+  for(const feeds of [[nba,other,nfl],[other,nba,nfl]]){
+   const offline=async url=>{
+    if(url.includes('raw.githubusercontent.com'))return response({...snap,feeds});
+    throw Error('offline');
+   };
+   const [missing,available]=await loadSlate(['NBA','NFL'],day,offline);
+   assert.equal(missing.unavailable,true);
+   assert.equal(available.source,'ESPN snapshot');
+   const retained=reconcile(missing,previous);
+   assert.equal(retained.observedAt,at);
+   assert.equal(retained.events[0].degraded,true);
+   const [next]=await loadSlate(['NBA'],'2026-12-19',offline,day);
+   assert.equal(next.overnight,undefined);
+  }
+ }
+});
