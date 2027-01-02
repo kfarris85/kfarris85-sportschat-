@@ -314,3 +314,12 @@ test('invalid sides and IDs cannot identify a matchup',()=>{
  broken.feeds[0].events[0].teams[0].score=1.5;
  assert.equal(snapshotFeed(broken,'NBA',day),null);
 });
+
+test('final NBA summaries need a scalar event identity before use in history',async()=>{
+ const read=id=>loadDetail('NBA','123',async()=>response({header:{id,competitions:[
+  {status:{type:{state:'post',completed:true}}}
+ ]}}));
+ for(const id of [undefined,null,['123'],['123',null],{}])
+  await assert.rejects(read(id),/event ID/);
+ for(const id of ['123',123])assert.equal((await read(id)).incomplete,false);
+});

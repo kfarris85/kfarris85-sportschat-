@@ -148,6 +148,11 @@ with sync_playwright() as p:
         assert 'No eligible games' in page.locator('#history').inner_text()
         assert 'Not final' in page.locator('#history').inner_text()
         provider['status']={'state':'post','completed':True}
+        provider['summary_id']=None
+        page.click('#history form button')
+        page.get_by_text('1 failed request',exact=False).wait_for()
+        assert 'No eligible games' in page.locator('#history').inner_text()
+        del provider['summary_id']
         athlete=summary['boxscore']['players'][0]['statistics'][0]['athletes'][0]
         athlete['didNotPlay']=True
         page.click('#history form button')
