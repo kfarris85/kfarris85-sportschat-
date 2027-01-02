@@ -129,3 +129,6 @@ When a direct live score is at least two minutes old according to its HTTP Date,
 ### v0.3.22 score validation
 
 A blank score stays missing. Only nonnegative whole scores and explicit home and away sides are accepted. Invalid direct reports fall back to a usable snapshot or the previous delayed report.
+
+### v0.3.23
+Cached live scores expire two minutes after the earlier of observation and HTTP Date. A single display timer updates stale labels between polls without fetching more data.

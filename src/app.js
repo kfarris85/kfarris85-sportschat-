@@ -1,5 +1,5 @@
-import {mountHistory} from './history-view.js?v=0.3.22';
-import {displayState,acceptDetail,detailTime,displayGame,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.22';
+import {mountHistory} from './history-view.js?v=0.3.23';
+import {displayState,acceptDetail,detailTime,displayGame,expiresAt,stale,reconcile,leagues,localDay,loadSlate,loadDetail,demo} from './data.js?v=0.3.23';
 import {elo,soccer,brier,logloss} from './model.js';
 const $=id=>document.getElementById(id), app=$('app'), notice=$('notice');
 const pages={home:'Command Center',games:'Games',arena:'Arena',players:'Players',streaks:'Streakboard',intel:'Intelligence',lab:'Model Lab'};
@@ -51,7 +51,31 @@ function scoreboardShell(){
  app.innerHTML='<h1>'+pages[page]+'</h1><p class="muted">Eastern time · Scores refresh every 45 seconds</p><div class="toolbar"><label>League <select id="league">'+['All',...Object.keys(leagues)].map(l=>'<option '+(l===league?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Date <input id="day" type="date" value="'+esc(day)+'"></label><button id="today">Today</button><button id="refresh">Refresh</button><button id="mode">'+(mode==='live'?'Demo mode':'Return to live')+'</button></div><button id="overnight" hidden>View yesterday’s late games</button><div class="metrics" id="metrics"></div><div class="filters" aria-label="Game status">'+[['all','All games'],['in','Live'],['pre','Upcoming'],['post','Final'],['unconfirmed','Unconfirmed'],['interrupted','Schedule changes'],['watch','Watchlist']].map(([k,v])=>'<button data-filter="'+k+'">'+v+'</button>').join('')+'</div><div id="board" class="grid"></div>';
  board();
 }
+// Cached scores can expire between polls, even while a request is pending.
+let expiryTimer;
+function scheduleExpiry(){
+ clearTimeout(expiryTimer);
+ if(mode!=='live')return;
+ const now=Date.now();
+ let next=Infinity;
+ function consider(row){
+   const end=expiresAt(row);
+   if(end>now)next=Math.min(next,end);
+ }
+ for(const feed of feeds){
+   consider(feed);
+   feed.events.forEach(consider);
+ }
+ if(selected&&page==='arena')consider(selected);
+ if(detail&&selected?.state==='in'&&['arena','players'].includes(page))consider({...detail,state:'in'});
+ if(Number.isFinite(next))expiryTimer=setTimeout(()=>{
+   board();
+   if(page==='arena')showDetail();
+   if(page==='players'&&detail&&$('boxStamp'))$('boxStamp').outerHTML=boxStamp(selected);
+ },next-now);
+}
 function board(){
+ scheduleExpiry();
  status();if(!$('board'))return;
  const prior=reportsByDay.get(yesterday());
  $('overnight').hidden=mode!=='live'||day!==localDay()||!prior||
@@ -113,6 +137,7 @@ function boxStamp(g){
    (late?' · Previous statistics, '+age(new Date(detailTime(detail)).toISOString())+' min old':'')+'</small>';
 }
 function showDetail(){
+ scheduleExpiry();
  if(page!=='arena')return;
  const g=detailGame();
  app.innerHTML='<div class="row"><h1>Game details</h1><button data-page="games">← Games</button></div>';
@@ -127,7 +152,7 @@ async function fetchDetail(){
  finally{if(token===detailSeq){detailBusy=false;showDetail();if(['players','streaks'].includes(page))render()}}
 }
 function render(){
- const next=location.hash.slice(1).split('/')[0];page=Object.hasOwn(pages,next)?next:'home';nav();status();
+ const next=location.hash.slice(1).split('/')[0];page=Object.hasOwn(pages,next)?next:'home';nav();scheduleExpiry();status();
  if(page==='home'||page==='games'){
    const rollover=followToday&&day!==localDay();
    if(rollover)day=localDay();
