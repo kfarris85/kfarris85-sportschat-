@@ -1,12 +1,18 @@
-import {soccerPlayers} from './soccer.js?v=0.3.22';
+import {soccerPlayers} from './soccer.js?v=0.3.23';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
 const calendar=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export const localDay=(value=new Date())=>Number.isFinite(+new Date(value))?calendar.format(new Date(value)):null;
+function sourceTime(game){
+ return Math.min(Date.parse(game.observedAt),Date.parse(game.responseAt||game.observedAt));
+}
+export function expiresAt(game){
+ return sourceTime(game)+(game.state==='in'?120000:1800000);
+}
 export function stale(game,now=Date.now()){
- const stamp=Math.min(Date.parse(game.observedAt),Date.parse(game.responseAt||game.observedAt));
- return !Number.isFinite(stamp)||stamp>now+60000||now-stamp>=(game.state==='in'?120000:1800000);
+ const stamp=sourceTime(game);
+ return !Number.isFinite(stamp)||stamp>now+60000||now>=expiresAt(game);
 }
 // Evaluate on read so a suspended tab cannot keep a stale live badge
 // while a new request is pending. Never rewrite the observation time.

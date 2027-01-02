@@ -33,13 +33,19 @@ with sync_playwright() as p:
         page.route('https://site.api.espn.com/**',route)
         page.route('https://raw.githubusercontent.com/**',lambda r:r.fulfill(status=503,body='offline'))
         page.clock.install()
+        provider['cached']=page.evaluate('new Date(Date.now()-105000).toUTCString()')
         page.goto(url)
         page.get_by_text('Fixture Away',exact=False).first.wait_for()
         assert page.locator('body').evaluate('(e)=>e.scrollWidth<=window.innerWidth')
         page.locator('[data-game="NBA:123"]').focus()
         before=provider['calls']
         event['competitions'][0]['competitors'][1]['score']='24'
-        page.clock.fast_forward(46000)
+        assert page.locator(".live").count()>0
+        page.clock.fast_forward(20000)
+        assert provider["calls"]==before
+        assert page.locator(".live").count()==0 and "STALE" in page.locator(".card").inner_text()
+        del provider["cached"]
+        page.clock.fast_forward(26000)
         page.wait_for_function("document.querySelector('#refresh') && !document.querySelector('#refresh').disabled")
         assert provider['calls']>before
         assert page.locator('[data-game="NBA:123"]:focus').count()==1, 'refresh lost game focus'
