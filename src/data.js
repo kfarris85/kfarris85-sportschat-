@@ -1,4 +1,4 @@
-import {soccerPlayers} from './soccer.js?v=0.3.23';
+import {soccerPlayers} from './soccer.js?v=0.3.24';
 export const leagues={NFL:'football/nfl',NCAAF:'football/college-football',NBA:'basketball/nba',NCAAB:'basketball/mens-college-basketball',MLB:'baseball/mlb',NHL:'hockey/nhl',EPL:'soccer/eng.1',MLS:'soccer/usa.1'};
 const provider='https://site.api.espn.com/apis/site/v2/sports/';
 const snapshotUrl='https://raw.githubusercontent.com/kfarris85/kfarris85-sportschat-data-/main/snapshots/latest.json';
@@ -191,12 +191,14 @@ export async function loadDetail(league,id,fetcher=fetch){
  const response=await request(provider+leagues[league]+'/summary?event='+encodeURIComponent(id),fetcher);
  const payload=await response.json();
  const header=payload?.header;
+ if(header?.id!=null&&typeof header.id!=="string"&&!Number.isSafeInteger(header.id))throw Error("Invalid summary event ID");
  if(header?.id!=null&&String(header.id)!==String(id))throw Error('Summary belongs to a different game');
  const detail=normalizeDetail(payload,league);
  // The schedule can be final before the summary cache catches up.
  const status=header?.competitions?.[0]?.status?.type;
  const incomplete=status?.completed!==true||status?.state!=='post'||
    gameStatus(status?.state,status?.name,status?.shortDetail).state==='interrupted';
+ if(league==='NBA'&&!incomplete&&header?.id==null)throw Error('Missing final NBA event ID');
  const stamp=Date.parse(response.headers?.get?.('date'));
  if(stamp>Date.now()+60000)throw Error('Future box score timestamp');
  return {...detail,incomplete,responseAt:Number.isFinite(stamp)?new Date(stamp).toISOString():null};
